@@ -11,6 +11,7 @@ import { SyncPanel } from "@/components/dashboard/SyncPanel";
 import SignatureShareCard from "@/components/dashboard/SignatureShareCard";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
 import PageHeader from "@/components/ui/PageHeader";
+import Card from "@/components/ui/Card";
 import ClaimCard from "@/components/dashboard/ClaimCard";
 import EarlyRead from "@/components/dashboard/EarlyRead";
 import NemesisSquare from "@/components/dashboard/NemesisSquare";
@@ -52,7 +53,7 @@ async function SignaturePageContent() {
 
     <SyncPanel initialTotalGames={totalGames} />
 
-    <section aria-label="Signature vitals" className="grid gap-5 border-y border-white/10 py-5 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label="Signature vitals" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <ClaimCard stat={`${data.evaluatedGames}/${data.totalGames}`} claim="Games evaluated" context={`${data.unevaluatedGames.toLocaleString()} awaiting analysis`} />
       <ClaimCard stat={String(data.recentFlags.length)} claim="Recent flagged moments" context="Saved engine findings in the latest games." />
       <ClaimCard stat={String(data.weaknessSummary.patternCount)} claim="Recurring patterns" context={`${data.weaknessSummary.gamesEvaluated} games in the weakness profile.`} />
@@ -65,7 +66,7 @@ async function SignaturePageContent() {
       totalGames={data.totalGames}
     />
 
-    <section className="space-y-3">
+    <Card className="space-y-3">
       <div className="flex items-end justify-between gap-3 border-b border-white/10 pb-2">
         <div><p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Repeated signals</p><h2 className="mt-1 text-lg font-medium">Patterns in your games</h2></div>
         <Link href="/dashboard/signature/patterns" className="text-xs text-neutral-400 hover:text-white">All patterns →</Link>
@@ -79,10 +80,10 @@ async function SignaturePageContent() {
             {href ? <Link href={href} className="shrink-0 text-xs text-emerald-200 hover:text-white">Review →</Link> : <span className="shrink-0 text-xs text-neutral-600">No linked games</span>}
           </li>;
         })}
-      </ul> : <p className="rounded-lg border border-dashed border-white/10 px-4 py-5 text-xs leading-5 text-neutral-500">No recurring patterns are persisted yet. Sync and evaluate more games to build evidence.</p>}
-    </section>
+      </ul> : <Card variant="dashed" className="text-xs leading-5 text-neutral-500">No recurring patterns are persisted yet. Sync and evaluate more games to build evidence.</Card>}
+    </Card>
 
-    <section className="space-y-3">
+    <Card className="space-y-3">
       <div className="flex items-end justify-between gap-3 border-b border-white/10 pb-2">
         <div><p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Board bias</p><h2 className="mt-1 text-lg font-medium">Most flagged destination squares</h2></div>
         <Link href="/dashboard/signature/patterns" className="text-xs text-neutral-400 hover:text-white">Open blind spots →</Link>
@@ -93,12 +94,12 @@ async function SignaturePageContent() {
           <span className="text-xs text-neutral-400">{square.flaggedCount} flagged moves{square.avgCpLoss === null ? "" : ` · ${Math.round(square.avgCpLoss)} cp average`}</span>
         </li>)}
       </ol> : <p className="text-xs leading-5 text-neutral-500">{patterns.bias.meetsThreshold ? "No flagged destination square stands out yet." : `Building a stable signal: ${patterns.bias.sampleSize} of 20 flagged moves.`}</p>}
-    </section>
+    </Card>
 
     <NemesisSquare data={patterns.bias} />
     <PersonalRecords records={records} />
 
-    <section className="space-y-3">
+    <Card className="space-y-3">
       <div className="flex items-end justify-between gap-3 border-b border-white/10 pb-2">
         <div><p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Rivalries</p><h2 className="mt-1 text-lg font-medium">Opponents you have faced repeatedly</h2></div>
         <Link href="/dashboard/signature/rivalries" className="text-xs text-neutral-400 hover:text-white">All rivalries →</Link>
@@ -109,9 +110,9 @@ async function SignaturePageContent() {
           <span className="text-xs text-neutral-500">{rivalry.wins}W {rivalry.losses}L {rivalry.draws}D</span>
         </li>)}
       </ul> : <p className="text-xs text-neutral-500">No repeated losses to one opponent yet.</p>}
-    </section>
+    </Card>
 
-    <section className="border-t border-white/10 pt-5">
+    <Card>
       <h2 className="mb-1 text-xs font-medium uppercase tracking-widest text-neutral-500">Explore your analysis</h2>
       <div className="divide-y divide-white/[0.07]">
         {[
@@ -124,6 +125,6 @@ async function SignaturePageContent() {
           <span aria-hidden="true" className="text-neutral-600 transition group-hover:translate-x-1 group-hover:text-emerald-200">→</span>
         </Link>)}
       </div>
-    </section>
+    </Card>
   </div>;
 }

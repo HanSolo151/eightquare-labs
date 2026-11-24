@@ -71,10 +71,10 @@ async function GamesPageContent({ searchParams }: GamesPageProps) {
     <div className="space-y-7 pb-12">
       <PageHeader eyebrow="Game archive / 02" title="Games" description={<>Saved games and persisted analysis, newest first.{openingEco ? ` Opening ${openingEco}.` : ""}{phase ? ` ${phase} phase.` : ""}{severity ? ` ${severity} severity flags.` : ""}{gameIds ? ` Matching ${linkedPatternOccurrences} source positions from this pattern.` : ""}</>} aside={<p className="text-xs tabular-nums text-neutral-400">{data.evaluatedGames.toLocaleString()} / {data.totalGames.toLocaleString()} evaluated</p>} />
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.035] px-4 py-3 text-xs text-neutral-400">
+      <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-neutral-400">
         <span>Showing <span className="text-white">{first}–{last}</span> of <span className="text-white">{data.totalGames}</span> saved games</span>
         <span>Timeline marks stored flags by move · review games on this platform</span>
-      </section>
+      </Card>
 
       {data.games.length === 0 ? (
         <EmptyState title="No saved games yet" detail="Run a Lichess sync from the Dossier. Games appear here after they are stored in your account archive." />
@@ -107,7 +107,7 @@ async function GamesPageContent({ searchParams }: GamesPageProps) {
                   {Array.from({ length: game.moveCount }, (_, ply) => {
                     const flag = flagByPly.get(ply);
                     const description = flag ? `Move ${Math.floor(ply / 2) + 1}, ${flag.san}, ${flag.severity} ${flag.flagType}, ${flag.cpLoss === null ? "forced-mate evaluation" : `${Math.round(flag.cpLoss)} centipawn loss`}` : `Move ${Math.floor(ply / 2) + 1}, no stored flag`;
-                    return <span key={ply} title={description} aria-label={description} className={`min-w-[2px] flex-1 ${flag ? severityFill[flag.severity] ?? "bg-violet-300" : ply % 2 === 0 ? "bg-white/15" : "bg-white/8"}`} />;
+                    return <span key={ply} title={description} aria-label={description} className={`min-w-[2px] flex-1 ${flag ? severityFill[flag.severity] ?? "bg-neutral-400" : ply % 2 === 0 ? "bg-white/15" : "bg-white/8"}`} />;
                   })}
                 </div> : <p className="text-xs text-neutral-600">No move list saved.</p>}
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-neutral-500">
@@ -144,5 +144,5 @@ function gamesPageHref(page: number, openingEco?: string, severity?: string, pha
 }
 
 function EmptyState({ title, detail }: { title: string; detail: string }) {
-  return <section className="rounded-lg border border-dashed border-white/15 bg-black/30 px-6 py-12 text-center"><p className="text-lg">{title}</p><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-500">{detail}</p></section>;
+  return <Card variant="dashed" className="px-6 py-12 text-center"><p className="text-lg">{title}</p><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-500">{detail}</p></Card>;
 }

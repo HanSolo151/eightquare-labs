@@ -17,6 +17,8 @@ import ComebackIndex from "@/components/dashboard/ComebackIndex";
 import BlunderHour from "@/components/dashboard/BlunderHour";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
 import PageHeader from "@/components/ui/PageHeader";
+import Pill from "@/components/ui/Pill";
+import Card from "@/components/ui/Card";
 
 const PHASES = ["opening", "middlegame", "endgame"] as const;
 
@@ -45,13 +47,13 @@ async function FormPageContent() {
   return <div className="space-y-7 pb-12">
     <PageHeader eyebrow="Personal trends" title="Form" description="Descriptive trends from your saved games and evaluations—not a rating estimate or a prediction of future results." />
 
-    <section className="grid gap-6 border-b border-white/10 pb-6 xl:grid-cols-[1.15fr_0.85fr]">
+    <Card as="section" className="grid gap-6 p-5 xl:grid-cols-[1.15fr_0.85fr]">
       <section>
         <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Move quality history</p>
         <h2 className="mt-2 text-lg font-medium">Flagged move CP-loss trend</h2>
         <p className="mt-1 text-xs leading-5 text-neutral-500">Compares recent flagged moves with the preceding flagged moves. Three moves per period are required; changes under 25 cp are labeled steady.</p>
         {cpLossTrend ? <div className="mt-4 flex flex-wrap items-center gap-3">
-          <span className={`rounded-full border px-3 py-1 text-xs ${cpLossTrend.trend === "improving" ? "border-emerald-300/25 bg-emerald-300/10 text-emerald-200" : cpLossTrend.trend === "worsening" ? "border-amber-300/25 bg-amber-300/10 text-amber-200" : "border-white/10 text-neutral-300"}`}>{cpLossTrend.trend === "improving" ? "↓ Improving" : cpLossTrend.trend === "worsening" ? "↑ Worsening" : "→ Steady"}</span>
+          <Pill variant={cpLossTrend.trend === "improving" ? "positive" : cpLossTrend.trend === "worsening" ? "negative" : "neutral"}>{cpLossTrend.trend === "improving" ? "↓ Improving" : cpLossTrend.trend === "worsening" ? "↑ Worsening" : "→ Steady"}</Pill>
           <p className="text-xs text-neutral-400">Previous {cpLossTrend.previousAvgCp} cp ({cpLossTrend.previousCount} moves) → recent {cpLossTrend.recentAvgCp} cp ({cpLossTrend.recentCount} moves)</p>
         </div> : <p className="mt-4 text-xs text-neutral-500">At least three recent and three preceding flagged player moves are needed to show a trend.</p>}
       </section>
@@ -68,13 +70,13 @@ async function FormPageContent() {
                 <span className="capitalize text-neutral-300">{phase}</span>
                 <span className="tabular-nums text-neutral-400">{seconds === null ? "No sample" : `${seconds.toFixed(1)} sec / move`}</span>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-300" style={{ width: `${seconds === null ? 0 : Math.max(4, seconds / maxSeconds * 100)}%` }} /></div>
+              <div className="h-2 overflow-hidden rounded-lg bg-white/10"><div className="h-full rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-300" style={{ width: `${seconds === null ? 0 : Math.max(4, seconds / maxSeconds * 100)}%` }} /></div>
             </div>;
           })}
         </div>
         <p className="mt-4 text-xs text-neutral-500">Profile coverage: {profile?.gamesAnalyzed ?? 0} games. Timing is descriptive, not a rating of move quality.</p>
       </section>
-    </section>
+    </Card>
 
     <div className="grid gap-6 border-b border-white/10 pb-6 xl:grid-cols-2">
       <ComebackIndex data={comebackIndex} />
@@ -87,11 +89,11 @@ async function FormPageContent() {
       evaluatedGames={data.evaluatedGames}
       totalGames={data.totalGames}
     />
-    {ambientPace && <section className="border-t border-white/10 pt-5">
+    {ambientPace && <Card>
       <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Evaluation runs · this month (UTC)</p>
       <h2 className="mt-2 text-lg font-medium">Recurring multi-move evaluation losses</h2>
       <p className="mt-1 text-xs leading-5 text-neutral-500">Retrospective signal from evaluated games, grouped by opening and phase. It does not infer tilt or decision-making from the clock.</p>
       <p className="mt-4 text-sm text-neutral-200">Seen in <strong className="font-semibold text-emerald-200">{ambientPace.gameCount} games</strong>, most often in {ambientPace.openingName} during the {ambientPace.phase}.</p>
-    </section>}
+    </Card>}
   </div>;
 }

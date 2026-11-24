@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { NearMissItem } from "@/lib/ghost/getNearMisses";
 import Toggle from "@/components/ui/Toggle";
+import Card from "@/components/ui/Card";
 
 export default function NearMisses({ items }: { items: NearMissItem[] }) {
   const [mode, setMode] = useState<"flipped" | "chance">("flipped");
@@ -20,6 +21,6 @@ export default function NearMisses({ items }: { items: NearMissItem[] }) {
         <span className="ml-auto text-xs tabular-nums text-emerald-200">{item.mode === "flipped" ? `${(item.cp / 100).toFixed(1)} pawn swing` : `+${(item.cp / 100).toFixed(1)} pawns`}</span>
         <Link href={`/dashboard/games/${encodeURIComponent(item.gameId)}?ply=${item.ply}`} className="w-full text-xs text-emerald-300 hover:text-emerald-200">Review position →</Link>
       </li>)}
-    </ul> : <p className="mt-4 rounded-lg border border-dashed border-white/10 px-4 py-4 text-xs text-neutral-500">No matching evaluated losses or draws found in the recent saved games.</p>}
+    </ul> : <Card variant="dashed" className="mt-4 text-xs text-neutral-500">No matching evaluated losses or draws found in the recent saved games.</Card>}
   </section>;
 }

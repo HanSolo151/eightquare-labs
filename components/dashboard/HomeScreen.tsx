@@ -86,7 +86,7 @@ export default function HomeScreen({ userId }: { userId: string }) {
   return <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="mx-auto max-w-4xl space-y-8 pb-12">
     <PageHeader eyebrow="Home" title="One position to face" description="Your highest-priority unresolved moment, followed by practice progress and recent games." aside={profile && profile.pendingNewGamesCount > 0 ? <Pill role="status" variant="primary"><Link href="/dashboard/signature#game-sync">{profile.pendingNewGamesCount} new Lichess games available · review sync</Link></Pill> : undefined} />
 
-    {lead ? <section className="space-y-5 border-b border-white/10 pb-7">
+    {lead ? <Card variant="muted" className="space-y-5 border-l-2 border-l-rose-400/70 p-5 sm:p-6">
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-neutral-500">Highest-severity unresolved moment</p>
         <p className="mt-3 text-xl leading-8 text-neutral-100 sm:text-2xl">
@@ -97,7 +97,7 @@ export default function HomeScreen({ userId }: { userId: string }) {
       <Button href={`/dashboard/games/${encodeURIComponent(lead.internalGameId)}?ply=${lead.ply}`} variant="primary" size="md">
         Confront it
       </Button>
-    </section> : <Card className="border-x-0 border-t-0 bg-transparent px-0 pb-7">
+    </Card> : <Card className="border-l-2 border-l-emerald-400/60">
       <p className="text-lg text-neutral-200">{profile && summary ? "No unresolved flagged moments right now." : "Your profile is loading from this device or the saved account."}</p>
       {error && <p role="alert" className="mt-2 text-xs text-amber-200">{error}</p>}
       {profile && !lead && <Link href="/dashboard/practice" className="mt-3 inline-flex text-sm text-amber-200 hover:text-white">Go to Practice →</Link>}
@@ -111,7 +111,7 @@ export default function HomeScreen({ userId }: { userId: string }) {
       totalGames={summary?.totalGames ?? 0}
     />}
 
-    <section>
+    <Card>
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
         <h2 className="text-xs uppercase tracking-[0.2em] text-neutral-500">Recent games</h2>
         <Link href="/dashboard/games" className="text-xs text-neutral-400 hover:text-white">All games →</Link>
@@ -124,6 +124,6 @@ export default function HomeScreen({ userId }: { userId: string }) {
           </Link>
         </li>)}
       </ul> : <p className="py-4 text-sm text-neutral-500">{summary ? "No games are saved yet." : "Recent games will appear here."}</p>}
-    </section>
+    </Card>
   </motion.main>;
 }

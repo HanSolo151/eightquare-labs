@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Button from "@/components/ui/Button";
 
 export default function UsernameForm({
   onSubmit,
@@ -26,9 +27,9 @@ export default function UsernameForm({
         placeholder="e.g. brino"
         autoFocus
       />
-      <button type="submit" disabled={!value.trim()}>
+      <Button type="submit" variant="primary" size="md" disabled={!value.trim()}>
         Load games
-      </button>
+      </Button>
     </form>
   );
 }

@@ -7,6 +7,8 @@ import { findNearestBigshots } from "@/lib/matching/profileMatcher";
 import { MATCHING_CONFIG } from "@/config/matching";
 import { PHASES, type MatchPhase, type StyleVector, type VectorCalibration } from "@/lib/matching/vectorSchema";
 import type { EvalPoint, GameEval, ParsedGame } from "@/types";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 
 export interface StyleMatchGame {
   id: string;
@@ -121,45 +123,45 @@ export default function StyleMatchAnalysis({
       {games.map((game) => {
         const active = game.id === selected.id;
         const evaluated = hasCompleteEvaluation(game);
-        return <button key={game.id} type="button" aria-pressed={active} onClick={() => setSelectedId(game.id)} className={`w-full rounded-lg border p-3 text-left transition-colors ${active ? "border-emerald-200/35 bg-emerald-200/[0.06]" : "border-white/10 bg-black/25 hover:border-white/20"}`}>
+        return <Button key={game.id} type="button" variant={active ? "primary" : "secondary"} size="md" aria-pressed={active} onClick={() => setSelectedId(game.id)} className="!h-auto !w-full !justify-start !whitespace-normal !text-left">
           <span className="flex items-center justify-between gap-3">
             <span className="truncate text-sm text-neutral-100">vs {game.opponentUsername}</span>
             <span className={`shrink-0 text-[10px] ${evaluated ? "text-emerald-200" : "text-neutral-500"}`}>{evaluated ? "ready" : game.evaluationStatus === "queued" || game.evaluationStatus === "processing" ? "analyzing" : "moves only"}</span>
           </span>
           <span className="mt-1 block truncate text-xs text-neutral-400">{game.openingName ?? "Opening not recorded"}{game.openingEco ? ` · ${game.openingEco}` : ""}</span>
           <span className="mt-2 flex gap-3 text-[10px] text-neutral-500"><span>{game.createdAt ? new Date(game.createdAt).toLocaleDateString() : "date unavailable"}</span><span>{Math.ceil(game.moves.length / 2)} moves</span><span className="capitalize">{game.speed ?? "chess"}</span></span>
-        </button>;
+        </Button>;
       })}
     </section>
 
     <section className="min-w-0 space-y-4">
-      <header className="rounded-lg border border-white/10 bg-black/35 p-4 sm:p-5">
+      <Card as="header" variant="muted" className="sm:p-5">
         <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-200/70">Style Match review · {selected.playerColor}</p>
         <h2 className="mt-2 text-xl font-semibold">vs {selected.opponentUsername}</h2>
         <p className="mt-1 text-xs text-neutral-400">{selected.openingName ?? "Opening unavailable"}{selected.openingEco ? ` · ${selected.openingEco}` : ""} · {selected.rated ? "rated" : "casual"}{selected.playerRating ? ` · your rating ${selected.playerRating}` : ""}</p>
         <p className="mt-3 text-xs leading-5 text-neutral-500">The comparison runs in this browser. Similarity is a broad style resemblance from phase-level moves; it is not a playing-strength score or an identical-line claim.</p>
         <Link href={`/dashboard/games/${encodeURIComponent(selected.id)}`} className="mt-3 inline-flex text-xs text-emerald-200 hover:text-white">Open board replay →</Link>
-      </header>
+      </Card>
 
-      {!calibration || profiles.length !== 90 ? <section className="rounded-lg border border-amber-200/20 p-4 text-sm text-amber-100">The 30-player style library is not available.</section>
-        : !analysisState && hasCompleteEvaluation(selected) ? <section role="status" className="rounded-lg border border-white/10 bg-black/25 p-4 text-sm text-neutral-400">Preparing this game’s style comparison…</section>
-        : !analysis ? <section className="space-y-2 rounded-lg border border-white/10 bg-black/25 p-4">
+      {!calibration || profiles.length !== 90 ? <Card className="border-amber-200/20 text-sm text-amber-100">The 30-player style library is not available.</Card>
+        : !analysisState && hasCompleteEvaluation(selected) ? <Card role="status" variant="muted" className="text-sm text-neutral-400">Preparing this game’s style comparison…</Card>
+        : !analysis ? <Card variant="muted" className="space-y-2">
           <h3 className="text-sm font-medium">Move and clock summary</h3>
           {analysisState?.failed
             ? <p className="text-xs leading-5 text-neutral-400">This saved game’s moves could not be replayed for style analysis, so its comparison is unavailable. Other wins remain available to review.</p>
             : <p className="text-xs leading-5 text-neutral-400">This win has no complete saved move evaluation yet, so a calibrated player comparison and move-quality summary are unavailable. {selected.evaluationStatus === "queued" || selected.evaluationStatus === "processing" ? "Its existing game analysis is still running." : "New rated wins are evaluated after sync; older imported wins may not have a saved evaluation."}</p>}
           {!selected.clocks && <p className="text-xs text-neutral-500">This game has no clock data, so time-pressure observations are unavailable too.</p>}
-        </section> : <>
-          {analysis.overall && <section className="rounded-lg border border-emerald-200/20 bg-emerald-200/[0.045] p-4 sm:p-5">
+        </Card> : <>
+          {analysis.overall && <Card className="border-emerald-300/20 bg-emerald-300/[0.04] sm:p-5">
             <p className="text-[10px] uppercase tracking-widest text-emerald-200/70">Whole-game style</p>
             <h3 className="mt-2 text-lg font-medium">Across {analysis.overall.phaseCount} phases, your play was closest to {analysis.overall.name}</h3>
             <p className="mt-1 text-xs leading-5 text-neutral-400">This combines each available phase’s normalized distance. A lower distance means a closer fit within this 30-player library; it is not a confidence percentage.</p>
-          </section>}
+          </Card>}
 
           <div className="grid gap-3 md:grid-cols-3">
             {PHASES.map((phase) => {
               const result = analysis.phases.find((item) => item.phase === phase);
-              return <article key={phase} className="rounded-lg border border-white/10 bg-black/30 p-4">
+              return <Card as="article" key={phase} variant="muted">
                 <p className="text-[10px] uppercase tracking-widest text-neutral-500">{phase}</p>
                 {result ? <>
                   <h3 className="mt-2 text-sm font-medium">Closest to {result.closest?.name ?? "no clear match"}</h3>
@@ -167,11 +169,11 @@ export default function StyleMatchAnalysis({
                   <ul className="mt-3 space-y-1.5 text-xs leading-5 text-neutral-400">{result.description.map((line) => <li key={line}>· {line}</li>)}</ul>
                 </> : <p className="mt-2 text-xs leading-5 text-neutral-600">Not enough moves in this phase to compare.</p>}
                 {analysis.qualityByPhase[phase] && <p className="mt-3 border-t border-white/10 pt-2 text-[10px] leading-4 text-neutral-500">Avg. eval drop: {analysis.qualityByPhase[phase]!.averageDrop.toFixed(2)} pawns across {analysis.qualityByPhase[phase]!.count} moves</p>}
-              </article>;
+              </Card>;
             })}
           </div>
 
-          <section className="rounded-lg border border-white/10 bg-black/30 p-4 sm:p-5">
+          <Card variant="muted" className="sm:p-5">
             <p className="text-[10px] uppercase tracking-widest text-neutral-500">How this game held up</p>
             {analysis.pressure ? <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <QualityCard title="Under time pressure" quality={analysis.pressure.pressured} />
@@ -180,18 +182,18 @@ export default function StyleMatchAnalysis({
             {analysis.pressure && <p className="mt-3 text-xs leading-5 text-neutral-400">{pressureTakeaway(analysis.pressure.pressured, analysis.pressure.other)}</p>}
             {phaseQualityTakeaway(analysis.qualityByPhase) && <p className="mt-2 text-xs leading-5 text-neutral-400">{phaseQualityTakeaway(analysis.qualityByPhase)}</p>}
             <p className="mt-3 text-[10px] leading-5 text-neutral-600">Move evaluation uses the saved engine score before and after your move. It describes this game only; it does not prove a lasting strength or weakness.</p>
-          </section>
+          </Card>
         </>}
     </section>
   </div>;
 }
 
 function QualityCard({ title, quality }: { title: string; quality: MoveQuality }) {
-  return <div className="rounded-lg border border-white/5 bg-white/[0.025] p-3">
+  return <Card className="p-3">
     <p className="text-xs text-neutral-300">{title}</p>
     <p className="mt-2 text-lg tabular-nums text-white">{quality.averageDrop.toFixed(2)} <span className="text-xs text-neutral-500">pawns average eval drop</span></p>
     <p className="mt-1 text-[10px] text-neutral-500">{Math.round(quality.steadyRate * 100)}% of {quality.count} moves stayed within 0.50 pawns</p>
-  </div>;
+  </Card>;
 }
 
 function hasCompleteEvaluation(game: StyleMatchGame): boolean {

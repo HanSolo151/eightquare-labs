@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Button from "@/components/ui/Button";
 
 const items = [
   { href: "/dashboard/home", label: "Home", icon: "home" },
@@ -44,11 +45,11 @@ export function LeftRail() {
           </Link>;
         })}
       </nav>
-      <button type="button" aria-label={expanded ? "Collapse navigation" : "Expand navigation"} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}
-        className="mx-2 flex min-h-11 items-center justify-center gap-3 border-l-2 border-transparent px-3 text-neutral-500 transition-colors hover:text-white">
+      <Button type="button" variant="ghost" aria-label={expanded ? "Collapse navigation" : "Expand navigation"} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}
+        className="mx-2 !min-h-11 !justify-center !border-l-2 !border-transparent text-neutral-500">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" className="h-5 w-5 shrink-0"><path d={expanded ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"} /></svg>
         {expanded && <span className="text-sm">Collapse</span>}
-      </button>
+      </Button>
     </aside>
 
     <nav aria-label="Primary navigation" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 border-t border-white/10 bg-[#0b0b0d]/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">

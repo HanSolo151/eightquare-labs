@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { BiasData, HeatmapTheme, SquareView } from "@/lib/bias/getBiasData";
+import Toggle from "@/components/ui/Toggle";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 
 const THEMES: { id: HeatmapTheme; label: string }[] = [
   { id: "blunderDensity", label: "Blunder density" },
@@ -113,21 +116,18 @@ export default function BlindSpotHeatmap({
   const remaining = Math.max(0, 20 - data.sampleSize);
 
   if (!data.meetsThreshold) {
-    return <div className="grid items-center gap-5 rounded-lg border border-white/10 bg-white/[0.015] p-4 sm:grid-cols-[minmax(180px,0.8fr)_1.2fr] sm:p-6">
+    return <Card className="grid items-center gap-5 p-4 sm:grid-cols-[minmax(180px,0.8fr)_1.2fr] sm:p-6">
       <GhostBoard />
       <div className="text-center sm:text-left">
         <p className="text-sm font-medium text-neutral-200">Your heatmap is taking shape</p>
         <p className="mt-2 text-xs leading-5 text-neutral-400">{data.sampleSize} of 20 unique flagged moves are mapped{remaining ? ` · ${remaining} more to unlock` : ""}. Sync games and let their analysis finish to reveal your board patterns.</p>
-        <Link href="/dashboard/signature#game-sync" className="mt-4 inline-flex rounded-lg border border-emerald-300/25 bg-emerald-300/10 px-3.5 py-2.5 text-xs text-emerald-100 hover:bg-emerald-300/15">Sync games →</Link>
+        <Button href="/dashboard/signature#game-sync" variant="primary" size="md" className="mt-4">Sync games →</Button>
       </div>
-    </div>;
+    </Card>;
   }
 
   return <div>
-    {showThemeControls && visibleThemes.length > 1 && <div role="group" aria-label="Heatmap view" className="mb-5 inline-flex gap-1 rounded-lg border border-white/10 bg-black/30 p-1 text-xs">
-      {visibleThemes.map((item) => <button key={item.id} type="button" onClick={() => { setTheme(item.id); setHovered(null); setSelectedSquareName(null); }} aria-pressed={activeTheme === item.id}
-        className={`rounded-lg px-3 py-2 transition ${activeTheme === item.id ? "bg-white/10 text-white" : "text-neutral-400 hover:text-white"}`}>{item.label}</button>)}
-    </div>}
+    {showThemeControls && visibleThemes.length > 1 && <div className="mb-5"><Toggle value={activeTheme} options={visibleThemes.map((item) => ({ value: item.id, label: item.label }))} onChange={(theme) => { setTheme(theme); setHovered(null); setSelectedSquareName(null); }} ariaLabel="Heatmap view" /></div>}
 
     <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-[minmax(300px,480px)_minmax(240px,1fr)]">
       <div>
@@ -154,23 +154,23 @@ export default function BlindSpotHeatmap({
           })}
         </div>
         <div className="mt-3 flex items-center gap-2 text-[10px] text-neutral-500">
-          <span>Low</span><span className="h-2.5 flex-1 rounded-full" style={{ background: "linear-gradient(90deg, rgb(23 23 23), rgb(105 62 29), rgb(173 32 43))" }} /><span>High concentration</span>
+          <span>Low</span><span className="h-2.5 flex-1 rounded-lg" style={{ background: "linear-gradient(90deg, rgb(23 23 23), rgb(105 62 29), rgb(173 32 43))" }} /><span>High concentration</span>
         </div>
       </div>
 
       <aside className="space-y-3">
-        <section className="h-[330px] overflow-hidden rounded-lg border border-rose-300/15 bg-rose-300/[0.035] p-4 sm:p-5">
+        <Card as="section" className="h-[330px] overflow-hidden border-rose-300/20 bg-rose-300/[0.035] p-4 sm:p-5">
           <p className="text-[10px] uppercase tracking-[0.2em] text-rose-200/70">{focus?.label ?? "Square diagnosis"}</p>
           <p className="mt-1 font-mono text-6xl font-semibold tracking-tight text-rose-100 sm:text-7xl">{selectedSquare.square}</p>
           <p className="mt-2 text-xs leading-5 text-neutral-300">{hovered ? "Selected square" : focus?.detail ?? "No concentrated signal yet."}</p>
           <div className="mt-4 h-[132px] overflow-y-auto border-t border-white/10 pt-3"><SquareDetails square={selectedSquare} flagOnly={data.flagOnly ?? false} /></div>
-        </section>
+        </Card>
 
         {!data.flagOnly && <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
-          {([ ["Rank", data.axes.ranks[0]], ["File", data.axes.files[0]], ["Diagonal", data.axes.diagonals[0]] ] as const).map(([kind, axis]) => <div key={kind} className="rounded-lg border border-white/10 bg-black/25 p-3">
+          {([ ["Rank", data.axes.ranks[0]], ["File", data.axes.files[0]], ["Diagonal", data.axes.diagonals[0]] ] as const).map(([kind, axis]) => <Card key={kind} variant="muted" className="p-3">
             <p className="text-[10px] uppercase tracking-wider text-neutral-500">Highest flagged rate · {kind}</p>
             {axis ? <p className="mt-1.5 text-sm text-neutral-200">{axis.label} <span className="ml-1 text-xs text-neutral-500">{Math.round(axis.flaggedRate * 100)}% · {axis.flaggedCount}/{axis.moveCount}</span></p> : <p className="mt-1.5 text-xs text-neutral-500">Not enough moves to compare</p>}
-          </div>)}
+          </Card>)}
         </div>}
         <p className="px-1 text-[10px] leading-5 text-neutral-600">Red marks a stronger signal in the selected view. Click a marked square to inspect its saved positions. Based on {data.sampleSize} unique flagged player moves.</p>
       </aside>

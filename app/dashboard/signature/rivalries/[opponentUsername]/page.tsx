@@ -6,6 +6,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { getRivalryDetail } from "@/lib/rivalries/getRivalryDetail";
 import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
+import Pill from "@/components/ui/Pill";
 import BlindSpotHeatmap from "@/components/dashboard/BlindSpotHeatmap";
 import PositionSpar from "@/components/board/PositionSpar";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
@@ -32,20 +33,20 @@ async function RivalryDetailPageContent({ params }: RivalryDetailPageProps) {
       <p className="mb-4 mt-1 text-xs text-neutral-500">This is a destination distribution of persisted flagged moves, not a blunder rate. Unflagged moves and per-move clock data are not retained per opponent.</p>
       <BlindSpotHeatmap data={detail.heatmap} />
     </Card>
-    <section className="rounded-lg border border-white/10 bg-black/35 p-5">
+    <Card variant="muted" className="p-5">
       <p className="text-xs uppercase tracking-widest text-neutral-500">Openings against this opponent</p>
       {detail.openings.length === 0 ? <p className="mt-3 text-xs text-neutral-500">No qualifying openings yet.</p> : (
         <ol className="mt-4 divide-y divide-white/10">
-          {detail.openings.map((opening) => <li key={opening.eco ?? opening.name} className="flex justify-between gap-4 py-3 text-sm text-neutral-200"><span>{opening.name}</span><span className="shrink-0 text-neutral-400">{opening.badge} · {opening.gamesPlayed} games</span></li>)}
+          {detail.openings.map((opening) => <li key={opening.eco ?? opening.name} className="flex justify-between gap-4 py-3 text-sm text-neutral-200"><span>{opening.name}</span><Pill variant={opening.badge === "danger" ? "negative" : opening.badge === "shaky" ? "primary" : "positive"}>{opening.badge} · {opening.gamesPlayed} games</Pill></li>)}
         </ol>
       )}
-    </section>
-    {detail.effectiveRatingFires && <p className="text-xs text-violet-200/70">Matchup history has enough rated games to inform opponent-specific spar.</p>}
-    {detail.dangerMove && <section className="rounded-lg border border-white/10 bg-black/35 p-5">
+    </Card>
+    {detail.effectiveRatingFires && <Pill variant="accentSecondary">Matchup history has enough rated games to inform opponent-specific spar.</Pill>}
+    {detail.dangerMove && <Card variant="muted" className="p-5">
       <p className="text-xs uppercase tracking-widest text-neutral-500">Drill the worst flagged position</p>
       <div className="mt-4 max-w-[420px]">
         <PositionSpar fen={detail.dangerMove.fen} humanColor={detail.dangerMove.playerColor} maiaRating={detail.dangerMove.maiaRating} humanRating={detail.dangerMove.humanRating} opponentUsername={detail.dangerMove.opponentUsername} effectiveRatingFires={detail.effectiveRatingFires} resolution={{ gameId: detail.dangerMove.gameId, ply: detail.dangerMove.ply }} />
       </div>
-    </section>}
+    </Card>}
   </div>;
 }
