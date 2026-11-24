@@ -48,9 +48,9 @@ export default function SparQueue({ initialItems, initialTotal }: { initialItems
         <span className="font-mono text-xs tabular-nums text-neutral-500">{total} waiting</span>
       </div>
       {items.length === 0 ? (
-        <p className="rounded-xl bg-[#17161A] p-5 text-sm text-neutral-400">Your queue is clear. Successful wins and draws remove their position from this list.</p>
+        <p className="rounded-lg bg-[#17161A] p-5 text-sm text-neutral-400">Your queue is clear. Successful wins and draws remove their position from this list.</p>
       ) : (
-        <ol className="divide-y divide-white/10 rounded-xl bg-[#17161A] px-5">
+        <ol className="divide-y divide-white/10 rounded-lg bg-[#17161A] px-5">
           {items.map((item) => {
             const key = `${item.gameId}:${item.ply}`;
             const settling = settlingKeys.has(key);

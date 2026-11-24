@@ -16,6 +16,7 @@ import PersonalRecords from "@/components/dashboard/PersonalRecords";
 import ComebackIndex from "@/components/dashboard/ComebackIndex";
 import BlunderHour from "@/components/dashboard/BlunderHour";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
+import PageHeader from "@/components/ui/PageHeader";
 
 const PHASES = ["opening", "middlegame", "endgame"] as const;
 
@@ -42,11 +43,7 @@ async function FormPageContent() {
   const maxSeconds = Math.max(...PHASES.map((phase) => profile?.avgMoveTimeSecByPhase[phase] ?? 0), 1);
 
   return <div className="space-y-7 pb-12">
-    <header className="border-b border-white/10 pb-6">
-      <p className="text-xs uppercase tracking-[0.28em] text-emerald-300">Personal trends</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Form</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Descriptive trends from your saved games and evaluations—not a rating estimate or a prediction of future results.</p>
-    </header>
+    <PageHeader eyebrow="Personal trends" title="Form" description="Descriptive trends from your saved games and evaluations—not a rating estimate or a prediction of future results." />
 
     <section className="grid gap-6 border-b border-white/10 pb-6 xl:grid-cols-[1.15fr_0.85fr]">
       <section>

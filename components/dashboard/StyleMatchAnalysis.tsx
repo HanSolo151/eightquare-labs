@@ -121,7 +121,7 @@ export default function StyleMatchAnalysis({
       {games.map((game) => {
         const active = game.id === selected.id;
         const evaluated = hasCompleteEvaluation(game);
-        return <button key={game.id} type="button" aria-pressed={active} onClick={() => setSelectedId(game.id)} className={`w-full rounded-xl border p-3 text-left transition-colors ${active ? "border-emerald-200/35 bg-emerald-200/[0.06]" : "border-white/10 bg-black/25 hover:border-white/20"}`}>
+        return <button key={game.id} type="button" aria-pressed={active} onClick={() => setSelectedId(game.id)} className={`w-full rounded-lg border p-3 text-left transition-colors ${active ? "border-emerald-200/35 bg-emerald-200/[0.06]" : "border-white/10 bg-black/25 hover:border-white/20"}`}>
           <span className="flex items-center justify-between gap-3">
             <span className="truncate text-sm text-neutral-100">vs {game.opponentUsername}</span>
             <span className={`shrink-0 text-[10px] ${evaluated ? "text-emerald-200" : "text-neutral-500"}`}>{evaluated ? "ready" : game.evaluationStatus === "queued" || game.evaluationStatus === "processing" ? "analyzing" : "moves only"}</span>
@@ -133,7 +133,7 @@ export default function StyleMatchAnalysis({
     </section>
 
     <section className="min-w-0 space-y-4">
-      <header className="rounded-xl border border-white/10 bg-black/35 p-4 sm:p-5">
+      <header className="rounded-lg border border-white/10 bg-black/35 p-4 sm:p-5">
         <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-200/70">Style Match review · {selected.playerColor}</p>
         <h2 className="mt-2 text-xl font-semibold">vs {selected.opponentUsername}</h2>
         <p className="mt-1 text-xs text-neutral-400">{selected.openingName ?? "Opening unavailable"}{selected.openingEco ? ` · ${selected.openingEco}` : ""} · {selected.rated ? "rated" : "casual"}{selected.playerRating ? ` · your rating ${selected.playerRating}` : ""}</p>
@@ -141,16 +141,16 @@ export default function StyleMatchAnalysis({
         <Link href={`/dashboard/games/${encodeURIComponent(selected.id)}`} className="mt-3 inline-flex text-xs text-emerald-200 hover:text-white">Open board replay →</Link>
       </header>
 
-      {!calibration || profiles.length !== 90 ? <section className="rounded-xl border border-amber-200/20 p-4 text-sm text-amber-100">The 30-player style library is not available.</section>
-        : !analysisState && hasCompleteEvaluation(selected) ? <section role="status" className="rounded-xl border border-white/10 bg-black/25 p-4 text-sm text-neutral-400">Preparing this game’s style comparison…</section>
-        : !analysis ? <section className="space-y-2 rounded-xl border border-white/10 bg-black/25 p-4">
+      {!calibration || profiles.length !== 90 ? <section className="rounded-lg border border-amber-200/20 p-4 text-sm text-amber-100">The 30-player style library is not available.</section>
+        : !analysisState && hasCompleteEvaluation(selected) ? <section role="status" className="rounded-lg border border-white/10 bg-black/25 p-4 text-sm text-neutral-400">Preparing this game’s style comparison…</section>
+        : !analysis ? <section className="space-y-2 rounded-lg border border-white/10 bg-black/25 p-4">
           <h3 className="text-sm font-medium">Move and clock summary</h3>
           {analysisState?.failed
             ? <p className="text-xs leading-5 text-neutral-400">This saved game’s moves could not be replayed for style analysis, so its comparison is unavailable. Other wins remain available to review.</p>
             : <p className="text-xs leading-5 text-neutral-400">This win has no complete saved move evaluation yet, so a calibrated player comparison and move-quality summary are unavailable. {selected.evaluationStatus === "queued" || selected.evaluationStatus === "processing" ? "Its existing game analysis is still running." : "New rated wins are evaluated after sync; older imported wins may not have a saved evaluation."}</p>}
           {!selected.clocks && <p className="text-xs text-neutral-500">This game has no clock data, so time-pressure observations are unavailable too.</p>}
         </section> : <>
-          {analysis.overall && <section className="rounded-xl border border-emerald-200/20 bg-emerald-200/[0.045] p-4 sm:p-5">
+          {analysis.overall && <section className="rounded-lg border border-emerald-200/20 bg-emerald-200/[0.045] p-4 sm:p-5">
             <p className="text-[10px] uppercase tracking-widest text-emerald-200/70">Whole-game style</p>
             <h3 className="mt-2 text-lg font-medium">Across {analysis.overall.phaseCount} phases, your play was closest to {analysis.overall.name}</h3>
             <p className="mt-1 text-xs leading-5 text-neutral-400">This combines each available phase’s normalized distance. A lower distance means a closer fit within this 30-player library; it is not a confidence percentage.</p>
@@ -159,7 +159,7 @@ export default function StyleMatchAnalysis({
           <div className="grid gap-3 md:grid-cols-3">
             {PHASES.map((phase) => {
               const result = analysis.phases.find((item) => item.phase === phase);
-              return <article key={phase} className="rounded-xl border border-white/10 bg-black/30 p-4">
+              return <article key={phase} className="rounded-lg border border-white/10 bg-black/30 p-4">
                 <p className="text-[10px] uppercase tracking-widest text-neutral-500">{phase}</p>
                 {result ? <>
                   <h3 className="mt-2 text-sm font-medium">Closest to {result.closest?.name ?? "no clear match"}</h3>
@@ -171,7 +171,7 @@ export default function StyleMatchAnalysis({
             })}
           </div>
 
-          <section className="rounded-xl border border-white/10 bg-black/30 p-4 sm:p-5">
+          <section className="rounded-lg border border-white/10 bg-black/30 p-4 sm:p-5">
             <p className="text-[10px] uppercase tracking-widest text-neutral-500">How this game held up</p>
             {analysis.pressure ? <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <QualityCard title="Under time pressure" quality={analysis.pressure.pressured} />

@@ -144,15 +144,15 @@ export default function GameReplay({
     <div className="grid gap-5 lg:h-[calc(100vh-12rem)] lg:min-h-[600px] lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.9fr)] lg:overflow-hidden">
       <section className="flex min-h-0 flex-col gap-4">
         {activeMode === "review" && <>
-          <div className="mx-auto w-full max-w-[560px] rounded-xl border border-white/10 bg-black/35 p-2">
+          <div className="mx-auto w-full max-w-[560px] rounded-lg border border-white/10 bg-black/35 p-2">
             <ChessgroundBoard fen={fen} orientation={playerColor} lastMove={lastMoveAtPly} />
           </div>
           <div className="mx-auto flex w-full max-w-[560px] items-center justify-between rounded-lg border border-white/10 bg-black/35 px-3 py-2">
-          <button type="button" onClick={() => setPly(0)} disabled={ply === 0} className="rounded px-2 py-1 text-sm text-neutral-300 hover:bg-white/10 disabled:text-neutral-700" aria-label="Go to start">|‹</button>
-          <button type="button" onClick={() => setPly((value) => Math.max(0, value - 1))} disabled={ply === 0} className="rounded px-3 py-1 text-sm text-neutral-300 hover:bg-white/10 disabled:text-neutral-700" aria-label="Previous move">←</button>
+          <button type="button" onClick={() => setPly(0)} disabled={ply === 0} className="rounded-lg px-2 py-1 text-sm text-neutral-300 hover:bg-white/10 disabled:text-neutral-700" aria-label="Go to start">|‹</button>
+          <button type="button" onClick={() => setPly((value) => Math.max(0, value - 1))} disabled={ply === 0} className="rounded-lg px-3 py-1 text-sm text-neutral-300 hover:bg-white/10 disabled:text-neutral-700" aria-label="Previous move">←</button>
           <span className="font-mono text-xs tabular-nums text-neutral-400">{ply} / {replayMoves.length} ply</span>
-          <button type="button" onClick={() => setPly((value) => Math.min(replayMoves.length, value + 1))} disabled={ply >= replayMoves.length} className="rounded px-3 py-1 text-sm text-neutral-300 hover:bg-white/10 disabled:text-neutral-700" aria-label="Next move">→</button>
-          <button type="button" onClick={() => setPly(replayMoves.length)} disabled={ply >= replayMoves.length} className="rounded px-2 py-1 text-sm text-neutral-300 hover:bg-white/10 disabled:text-neutral-700" aria-label="Go to end">›|</button>
+          <button type="button" onClick={() => setPly((value) => Math.min(replayMoves.length, value + 1))} disabled={ply >= replayMoves.length} className="rounded-lg px-3 py-1 text-sm text-neutral-300 hover:bg-white/10 disabled:text-neutral-700" aria-label="Next move">→</button>
+          <button type="button" onClick={() => setPly(replayMoves.length)} disabled={ply >= replayMoves.length} className="rounded-lg px-2 py-1 text-sm text-neutral-300 hover:bg-white/10 disabled:text-neutral-700" aria-label="Go to end">›|</button>
           </div>
           {invalidPly !== null && <p role="status" className="text-xs text-amber-200">The saved move list is invalid at ply {invalidPly + 1}; replay stops before that move.</p>}
         </>}
@@ -186,17 +186,17 @@ export default function GameReplay({
 
       <div className="min-h-0 space-y-4 lg:overflow-y-auto lg:pr-2">
         <nav className="sticky top-0 z-20 flex gap-1 rounded-lg border border-white/10 bg-[#10100f]/95 p-1 backdrop-blur" aria-label="Review mode">
-          {(["review", "compare", "spar"] as const).map((mode) => <button key={mode} type="button" aria-pressed={activeMode === mode} onClick={() => setActiveMode(mode)} className={`flex-1 rounded px-3 py-2 text-xs capitalize transition ${activeMode === mode ? "bg-amber-300/15 text-amber-100" : "text-neutral-400 hover:text-white"}`}>{mode === "spar" ? "Spar" : mode}</button>)}
+          {(["review", "compare", "spar"] as const).map((mode) => <button key={mode} type="button" aria-pressed={activeMode === mode} onClick={() => setActiveMode(mode)} className={`flex-1 rounded-lg px-3 py-2 text-xs capitalize transition ${activeMode === mode ? "bg-amber-300/15 text-amber-100" : "text-neutral-400 hover:text-white"}`}>{mode === "spar" ? "Spar" : mode}</button>)}
         </nav>
         <EvalBar evalPoints={evalPoints} ply={ply} playerColor={playerColor} />
         {activeMode === "review" && <EvalTimeline moves={replayMoves} flags={flags} evalPoints={evalPoints} selectedPly={ply} onJump={setPly} />}
-        {(activeMode === "review" || activeMode === "spar") && <section className="rounded-xl border border-white/10 bg-black/35 p-4">
+        {(activeMode === "review" || activeMode === "spar") && <section className="rounded-lg border border-white/10 bg-black/35 p-4">
           <div className="flex items-center justify-between gap-3">
             <div><p className="text-xs uppercase tracking-widest text-neutral-500">Move list</p><p className="mt-1 text-xs text-neutral-400">{activeMode === "spar" ? "Select a move to restart Spar from before that move." : "Flagged moves open before the decision so you can play that position."}</p></div>
             <div className="flex items-center gap-1.5">
-              <button type="button" onClick={() => jumpToAdjacentFlag(-1)} disabled={!canGoToPreviousFlag} aria-label="Previous flagged position" title="Previous flagged position" className="rounded border border-white/10 px-2 py-1 text-xs text-neutral-300 hover:bg-white/10 disabled:text-neutral-700">←</button>
+              <button type="button" onClick={() => jumpToAdjacentFlag(-1)} disabled={!canGoToPreviousFlag} aria-label="Previous flagged position" title="Previous flagged position" className="rounded-lg border border-white/10 px-2 py-1 text-xs text-neutral-300 hover:bg-white/10 disabled:text-neutral-700">←</button>
               <button type="button" onClick={jumpToFirstFlag} disabled={flaggedPlies.length === 0} className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-neutral-400 hover:border-amber-200/40 hover:text-amber-100 disabled:cursor-default">{flags.length} flags</button>
-              <button type="button" onClick={() => jumpToAdjacentFlag(1)} disabled={!canGoToNextFlag} aria-label="Next flagged position" title="Next flagged position" className="rounded border border-white/10 px-2 py-1 text-xs text-neutral-300 hover:bg-white/10 disabled:text-neutral-700">→</button>
+              <button type="button" onClick={() => jumpToAdjacentFlag(1)} disabled={!canGoToNextFlag} aria-label="Next flagged position" title="Next flagged position" className="rounded-lg border border-white/10 px-2 py-1 text-xs text-neutral-300 hover:bg-white/10 disabled:text-neutral-700">→</button>
             </div>
           </div>
           {replayMoves.length === 0 ? <p className="mt-5 text-sm text-neutral-500">No saved moves for this game.</p> : <ol ref={moveListRef} className="mt-4 grid max-h-[420px] grid-cols-2 content-start gap-1 overflow-y-auto sm:grid-cols-3">
@@ -205,7 +205,7 @@ export default function GameReplay({
               const active = activeMode === "spar" ? ply === index : flag ? ply === index : ply === index + 1;
               const isWhite = index % 2 === 0;
               const targetPly = activeMode === "spar" || flag ? index : index + 1;
-              return <li key={`${index}-${san}`} data-flag-ply={flag ? index : undefined} className={`flex min-w-0 items-center rounded px-1 ${active ? "bg-emerald-300/15" : "hover:bg-white/5"}`}>
+              return <li key={`${index}-${san}`} data-flag-ply={flag ? index : undefined} className={`flex min-w-0 items-center rounded-lg px-1 ${active ? "bg-emerald-300/15" : "hover:bg-white/5"}`}>
                 {isWhite && <span className="shrink-0 pr-1 text-[10px] text-neutral-600">{Math.floor(index / 2) + 1}.</span>}
                 <button type="button" onClick={() => setPly(targetPly)} className="min-w-0 flex-1 truncate py-1.5 text-left text-xs text-neutral-200" aria-current={active ? "step" : undefined} title={activeMode === "spar" || flag ? `Start from before move ${Math.floor(index / 2) + 1}${isWhite ? ". White" : "... Black"} ${san}` : `Go to ${Math.floor(index / 2) + 1}${isWhite ? ". White" : "... Black"} ${san}`}>
                   {san}{flag && <span className={`ml-1.5 inline-block size-1.5 rounded-full align-middle ${severityDot(flag.severity)}`} aria-label={`${flag.severity} flag`} title={`${flag.severity} flag`} />}
@@ -215,7 +215,7 @@ export default function GameReplay({
           </ol>}
         </section>}
 
-        {currentFlag ? <section ref={highFlagRef} className={`rounded-xl border p-4 ${currentFlag.severity === "high" ? "border-rose-300/20 bg-rose-300/[0.04]" : currentFlag.severity === "medium" ? "border-amber-200/15 bg-amber-200/[0.04]" : "border-sky-200/15 bg-sky-200/[0.03]"}`}>
+        {currentFlag ? <section ref={highFlagRef} className={`rounded-lg border p-4 ${currentFlag.severity === "high" ? "border-rose-300/20 bg-rose-300/[0.04]" : currentFlag.severity === "medium" ? "border-amber-200/15 bg-amber-200/[0.04]" : "border-sky-200/15 bg-sky-200/[0.03]"}`}>
           <p className={`text-[10px] uppercase tracking-widest ${currentFlag.severity === "high" ? "text-rose-200/80" : currentFlag.severity === "medium" ? "text-amber-100/70" : "text-sky-100/70"}`}>Flagged move · {currentFlag.severity}</p>
           <h2 className="mt-2 text-lg font-semibold">Move {Math.floor(currentFlag.ply / 2) + 1}: {currentFlag.san}</h2>
           <p className={`mt-1 text-xs capitalize ${currentFlag.severity === "high" ? "text-rose-100" : currentFlag.severity === "medium" ? "text-amber-100" : "text-sky-100"}`}>{currentFlag.severity} · {currentFlag.cpLoss === null ? "forced-mate evaluation" : `−${(currentFlag.cpLoss / 100).toFixed(1)} eval swing`}{currentFlag.evalConfidence === "degraded" || currentFlag.evalConfidence === "degraded_mate_only" ? " · lower-depth estimate; review with caution" : ""}</p>
@@ -223,7 +223,7 @@ export default function GameReplay({
           {currentFlag.timeSpentSec > 0 && currentFlag.phaseAvgSec > 0 && <LiveGameContext phase={currentFlag.gamePhase} timeSpentSec={currentFlag.timeSpentSec} phaseAvgSec={currentFlag.phaseAvgSec} opponentUsername={opponentUsername} />}
           {currentFlag.patternDescription && <p className="mt-2 text-xs leading-5 text-neutral-300">This matches a recurring weakness: <strong>{currentFlag.patternDescription}</strong>.</p>}
           {activeMode === "review" && <button type="button" onClick={() => setActiveMode("compare")} className="mt-4 inline-flex rounded-lg border border-amber-300/30 bg-amber-300/10 px-4 py-2.5 text-xs font-medium text-amber-100 hover:bg-amber-300/15">Compare moves →</button>}
-        </section> : activeMode === "spar" ? <section className="rounded-xl border border-white/10 p-4 text-xs text-neutral-400">Spar starts from the saved position at {ply} / {replayMoves.length} ply. Choose any move above to change the starting point.</section> : <section className="rounded-xl border border-white/10 p-4 text-xs text-neutral-500">{ply === 0 ? "Starting position" : "No stored flag for this move."}</section>}
+        </section> : activeMode === "spar" ? <section className="rounded-lg border border-white/10 p-4 text-xs text-neutral-400">Spar starts from the saved position at {ply} / {replayMoves.length} ply. Choose any move above to change the starting point.</section> : <section className="rounded-lg border border-white/10 p-4 text-xs text-neutral-500">{ply === 0 ? "Starting position" : "No stored flag for this move."}</section>}
         {activeMode !== "spar" && <p className="text-[10px] leading-5 text-neutral-600">This replay uses your saved game record and analysis. It does not fetch the game from Lichess.</p>}
       </div>
     </div>
@@ -256,11 +256,11 @@ function EvalTimeline({ moves, flags, evalPoints, selectedPly, onJump }: {
   }
   const uniqueFlags = [...flagsByPly.values()].sort((a, b) => a.ply - b.ply);
 
-  return <section className="rounded-xl border border-white/10 bg-black/35 p-3" aria-label="Game evaluation timeline">
+  return <section className="rounded-lg border border-white/10 bg-black/35 p-3" aria-label="Game evaluation timeline">
     <div className="mb-1 flex items-center justify-between text-[10px] uppercase tracking-widest text-neutral-500">
       <span>White advantage</span><span>{evalPoints.length ? `${plotted.length} eval points` : "Evaluation unavailable"}</span>
     </div>
-    <div className="relative h-14 overflow-hidden rounded-md border border-white/[0.06] bg-black/30">
+    <div className="relative h-14 overflow-hidden rounded-lg border border-white/[0.06] bg-black/30">
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
         <line x1="0" y1="50" x2="1000" y2="50" stroke="rgba(255,255,255,.12)" strokeDasharray="4 8" />
         {points && <polyline points={points} fill="none" stroke="#d4d4d8" strokeWidth="3" vectorEffect="non-scaling-stroke" />}

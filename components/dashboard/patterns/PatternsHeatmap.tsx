@@ -15,7 +15,7 @@ export default function PatternsHeatmap({ data }: { data: PatternsData }) {
         <p className="mt-1 text-sm text-neutral-400">Counts of persisted flags. Brighter cells contain more flags; these are counts, not rates.</p>
       </div>
       {totalFlags === 0 ? (
-        <p className="rounded-xl bg-[#17161A] p-5 text-sm text-neutral-400">No saved flags yet. Sync and evaluate games to see where flagged moves occur.</p>
+        <p className="rounded-lg bg-[#17161A] p-5 text-sm text-neutral-400">No saved flags yet. Sync and evaluate games to see where flagged moves occur.</p>
       ) : (
         <div className="grid max-w-2xl grid-cols-[minmax(100px,1fr)_repeat(3,minmax(52px,0.7fr))] gap-2 text-center">
           <div />

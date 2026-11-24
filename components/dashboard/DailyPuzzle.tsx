@@ -103,7 +103,7 @@ export default function DailyPuzzle({ puzzle }: { puzzle: DailyPuzzleData }) {
   }
 
   const interactive = prepared && !solved && status !== "checking" && status !== "saving" && !busySkipping;
-  return <div className="rounded-xl border border-white/10 bg-black/35 p-4">
+  return <div className="rounded-lg border border-white/10 bg-black/35 p-4">
     <p className="text-xs text-neutral-400">Your {puzzle.severity}-severity missed move from a game against {puzzle.opponentUsername}.</p>
     <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs text-neutral-400">
       <input type="checkbox" checked={acceptNearEqual} onChange={(event) => setAcceptNearEqual(event.target.checked)} disabled={solved || status === "checking" || status === "saving"} />

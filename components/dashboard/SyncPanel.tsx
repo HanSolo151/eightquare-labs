@@ -84,7 +84,7 @@ export function SyncPanel({ initialTotalGames }: SyncPanelProps) {
           type="button"
           onClick={() => void syncNow()}
           disabled={busy}
-          className="shrink-0 rounded px-2 py-1 text-xs text-emerald-200 transition hover:bg-emerald-300/10 hover:text-white disabled:cursor-wait disabled:opacity-50"
+          className="shrink-0 rounded-lg px-2 py-1 text-xs text-emerald-200 transition hover:bg-emerald-300/10 hover:text-white disabled:cursor-wait disabled:opacity-50"
         >
           {busy ? "Syncing…" : "Sync Lichess"}
         </button>

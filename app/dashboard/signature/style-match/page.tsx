@@ -8,6 +8,7 @@ import { isStyleVector, PHASES, type MatchPhase, type PhaseVectorCalibration, ty
 import StyleMatchAnalysis, { type StyleMatchGame } from "@/components/dashboard/StyleMatchAnalysis";
 import type { EvalPoint } from "@/types";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
+import PageHeader from "@/components/ui/PageHeader";
 
 const PAGE_SIZE = 10;
 
@@ -101,17 +102,10 @@ async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: 
   const profileReady = profiles.length === 90 && calibration !== null;
 
   return <div className="space-y-7 pb-12">
-    <header className="flex flex-col justify-between gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-end">
-      <div>
-        <p className="text-xs uppercase tracking-[0.28em] text-emerald-300">Style analysis</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Style Match</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Choose a win to compare your opening, middlegame, and endgame style with the 30-player library. This view is wins-only; the comparison runs in your browser using saved moves and evaluation.</p>
-      </div>
-      <span className="text-xs tabular-nums text-neutral-400">{totalStyleMatchGames.toLocaleString()} saved winning games</span>
-    </header>
+    <PageHeader eyebrow="Style analysis" title="Style Match" description="Choose a win to compare your opening, middlegame, and endgame style with the 30-player library. This view is wins-only; the comparison runs in your browser using saved moves and evaluation." aside={<span className="text-xs tabular-nums text-neutral-400">{totalStyleMatchGames.toLocaleString()} saved winning games</span>} />
 
     {!profileReady && <p role="status" className="rounded-lg border border-amber-200/20 bg-amber-200/[0.04] p-3 text-xs text-amber-100">The style library is not available right now.</p>}
-    {totalStyleMatchGames === 0 ? <section className="rounded-xl border border-dashed border-white/15 bg-black/30 px-6 py-12 text-center">
+    {totalStyleMatchGames === 0 ? <section className="rounded-lg border border-dashed border-white/15 bg-black/30 px-6 py-12 text-center">
       <p className="text-lg">No wins in your archive yet</p>
       <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-500">Sync your Lichess games from the Dossier. New wins will appear here as they are saved.</p>
       <Link href="/dashboard/signature" className="mt-5 inline-flex text-sm text-emerald-200 hover:text-white">Open Signature →</Link>

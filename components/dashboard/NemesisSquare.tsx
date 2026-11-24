@@ -21,7 +21,7 @@ export default function NemesisSquare({ data }: { data: BiasData }) {
   const evidence = [...firstPositionByGame.values()].slice(0, 6);
 
   return (
-    <section className="rounded-xl border border-white/10 bg-black/35 p-5 sm:p-6">
+    <section className="rounded-lg border border-white/10 bg-black/35 p-5 sm:p-6">
       <p className="text-[10px] uppercase tracking-[0.2em] text-rose-300/80">Nemesis square</p>
       <h2 className="mt-2 text-lg font-medium">
         Your most flagged destination is <span className="font-mono text-rose-300">{top.square}</span>

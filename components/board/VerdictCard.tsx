@@ -3,6 +3,9 @@
 import { useState } from "react";
 import type { FlaggedMove, PivotMoveAttribution } from "@/types";
 import { OpponentPanel } from "./opponentPanel";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import Pill from "@/components/ui/Pill";
 
 function pivotRankLabel(pivot: PivotMoveAttribution): string {
   if (pivot.wasTopEngineChoice) return "Engine's top choice";
@@ -59,10 +62,10 @@ export default function VerdictCard({
   const [pivotExpanded, setPivotExpanded] = useState(false);
 
   return (
-    <div style={{ border: "1px solid #333", borderRadius: 6, padding: "8px 10px", marginBottom: 8 }}>
+    <Card variant="muted" className="mb-2">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <strong>{flag.moveNumber}. {flag.san} · {FLAG_TYPE_LABEL[flag.flagType]}</strong>
-        <span style={{ fontSize: 12 }}>{SEVERITY_LABEL[flag.severity]}</span>
+        <Pill variant={flag.severity === "high" ? "negative" : flag.severity === "medium" ? "primary" : "info"}>{SEVERITY_LABEL[flag.severity]}</Pill>
       </div>
 
       {opponentLabel && <div style={{ fontSize: 12, opacity: 0.8 }}>{opponentLabel}</div>}
@@ -74,18 +77,18 @@ export default function VerdictCard({
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" onClick={onJump}>Jump to move</button>
-        <button type="button" onClick={onDismiss}>Dismiss</button>
+        <Button type="button" onClick={onJump}>Jump to move</Button>
+        <Button type="button" onClick={onDismiss}>Dismiss</Button>
         {onReplay && (
-          <button type="button" onClick={onReplay}>Replay from here</button>
+          <Button type="button" onClick={onReplay}>Replay from here</Button>
         )}
         {opponentUsername && (
-          <button type="button" onClick={() => setExpanded((v) => !v)}>
+          <Button type="button" onClick={() => setExpanded((v) => !v)}>
             {expanded ? "Hide opponent profile" : "Show opponent profile"}
-          </button>
+          </Button>
         )}
         {onLoadPivot && (
-          <button
+          <Button
             type="button"
             onClick={() => {
               setPivotExpanded((v) => !v);
@@ -93,7 +96,7 @@ export default function VerdictCard({
             }}
           >
             {pivotExpanded ? "Hide pivot analysis" : "Show pivot analysis"}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -123,6 +126,6 @@ export default function VerdictCard({
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 }

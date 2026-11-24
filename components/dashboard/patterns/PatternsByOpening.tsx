@@ -9,9 +9,9 @@ export default function PatternsByOpening({ openings }: { openings: OpeningRow[]
         <p className="mt-1 text-sm text-neutral-400">Relative danger combines recorded cp loss, loss rate, and flagged-move density across your openings. It describes this archive; it does not predict a result.</p>
       </div>
       {openings.length === 0 ? (
-        <p className="rounded-xl bg-[#17161A] p-5 text-sm text-neutral-400">At least two saved games in an opening are needed before it can be compared.</p>
+        <p className="rounded-lg bg-[#17161A] p-5 text-sm text-neutral-400">At least two saved games in an opening are needed before it can be compared.</p>
       ) : (
-        <ol className="divide-y divide-white/10 rounded-xl bg-[#17161A] px-5">
+        <ol className="divide-y divide-white/10 rounded-lg bg-[#17161A] px-5">
           {openings.map((opening) => (
             <li key={opening.eco ?? opening.name} className="flex flex-wrap items-center gap-x-5 gap-y-2 py-4">
               <div className="min-w-56 flex-1">

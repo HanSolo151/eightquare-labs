@@ -52,7 +52,7 @@ export default function BlindSpotsExplorer({ bias, heatmap }: { bias: BiasData; 
 
   return <div className="space-y-5">
     <div role="tablist" aria-label="Blind spot views" className="flex flex-wrap gap-1 rounded-lg border border-white/10 bg-black/30 p-1 text-xs">
-      {TABS.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} onClick={() => setActiveTab(tab.id)} className={`rounded px-3 py-2 transition ${activeTab === tab.id ? "bg-white/10 text-white" : "text-neutral-400 hover:text-white"}`}>{tab.label}</button>)}
+      {TABS.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} onClick={() => setActiveTab(tab.id)} className={`rounded-lg px-3 py-2 transition ${activeTab === tab.id ? "bg-white/10 text-white" : "text-neutral-400 hover:text-white"}`}>{tab.label}</button>)}
     </div>
     {activeTheme ? <section role="tabpanel">
       <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Spatial tendencies</p>

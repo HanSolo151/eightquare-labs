@@ -5,6 +5,8 @@ import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import GameReplay from "@/components/board/GameReplay";
+import PageHeader from "@/components/ui/PageHeader";
+import Card from "@/components/ui/Card";
 import { getEffectiveRatingSignal } from "@/lib/opponent/effectiveRating";
 import { getAmbientPaceSignal } from "@/lib/pace/getAmbientPaceSignal";
 import AmbientPaceSignal from "@/components/board/AmbientPaceSignal";
@@ -120,25 +122,16 @@ async function SavedGamePageContent({ params, searchParams }: SavedGamePageProps
   return (
     <div className="space-y-6 pb-12">
       <Link href="/dashboard/games" className="inline-flex text-xs text-neutral-400 hover:text-white">← Back to games</Link>
-      <header className="border-b border-white/10 pb-6">
-        {paceSignal && <div className="mb-3"><AmbientPaceSignal signal={paceSignal} /></div>}
-        {game.flags.length > 0 && <Link href={`/dashboard/games/${encodeURIComponent(gameId)}/ghost`} className="mb-3 inline-flex text-xs text-amber-300 hover:text-amber-200">See the moment it went wrong →</Link>}
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(240px,0.65fr)] sm:items-center">
-          <div>
-            <p className="text-xs uppercase tracking-[0.25em] text-emerald-300">Saved game review</p>
-            <h1 className="mt-3 text-2xl font-semibold sm:text-3xl">vs {game.opponentUsername}</h1>
-            <p className="mt-2 text-sm text-neutral-400">
+      {paceSignal && <AmbientPaceSignal signal={paceSignal} />}
+      <PageHeader eyebrow="Saved game review" title={`vs ${game.opponentUsername}`} description={<>
               {game.openingName ?? "Opening unavailable"}{game.openingEco ? ` · ${game.openingEco}` : ""}
               {game.lichessCreatedAt && <> · <time dateTime={game.lichessCreatedAt.toISOString()} suppressHydrationWarning>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(game.lichessCreatedAt)}</time></>}
               {` · ${game.playerColor} · ${game.result}`}
-            </p>
-          </div>
-          <aside aria-label="Game summary" className="rounded-lg border border-white/10 bg-black/25 px-3.5 py-3 sm:justify-self-end sm:max-w-md">
+              {game.flags.length > 0 && <Link className="ml-2 text-amber-300 hover:text-amber-200" href={`/dashboard/games/${encodeURIComponent(gameId)}/ghost`}>See the moment it went wrong →</Link>}
+      </>} aside={<Card aria-label="Game summary" className="max-w-md p-3">
             <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-500">Game summary</p>
             <p className="mt-1 text-xs leading-5 text-neutral-300">{gameSummary}</p>
-          </aside>
-        </div>
-      </header>
+      </Card>} />
       <GameReplay
         key={`${gameId}:${initialPly}`}
         gameId={gameId}

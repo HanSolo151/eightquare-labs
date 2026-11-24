@@ -1033,7 +1033,7 @@ export default function GamePanel({
             </div>}
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-neutral-400" aria-live="polite">
               {turnMode === null ? <span className="text-neutral-500">Choosing Maia’s move…</span> : (
-                <span className="rounded border border-white/10 bg-white/5 px-2 py-1">
+                <span className="rounded-lg border border-white/10 bg-white/5 px-2 py-1">
                   {turnMode === "mimic" && game?.opponentUsername
                     ? `Opening-tree mimic · ${game.opponentUsername}`
                     : "Base Maia"}

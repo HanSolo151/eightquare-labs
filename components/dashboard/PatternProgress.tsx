@@ -57,7 +57,7 @@ function PhaseEvidence({ item, featured = false }: { item: PatternProgressDelta;
 
     {worst.length > 0 && <ul className="mt-4 divide-y divide-white/[0.07] border-y border-white/[0.07]">
       {worst.map((entry) => <li key={`${entry.gameId}:${entry.ply}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-        <Link href={replayHref(entry)} className="inline-flex shrink-0 items-center rounded-md border border-white/15 px-2.5 py-1.5 text-[11px] text-neutral-200 hover:border-emerald-300/35 hover:text-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300">Replay</Link>
+        <Link href={replayHref(entry)} className="inline-flex shrink-0 items-center rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] text-neutral-200 hover:border-emerald-300/35 hover:text-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300">Replay</Link>
         <span className="min-w-0 flex-1 text-xs text-neutral-300">Move {Math.floor(entry.ply / 2) + 1} vs <span className="text-white">{entry.opponentUsername}</span></span>
         <span className="text-xs tabular-nums text-amber-100">Lost {lossInPawns(entry.cpLoss)}</span>
       </li>)}

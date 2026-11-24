@@ -328,8 +328,8 @@ export default function GhostReplay({ moment, nearMisses }: { moment: GhostMomen
       <nav className="mb-3 flex items-center justify-between rounded-lg border border-white/10 bg-black/35 px-3 py-2" aria-label="Game move navigation">
         <span className="font-mono text-xs text-neutral-400">{currentPly === moment.moves.length ? "Game end" : `Move ${Math.floor(currentPly / 2) + 1} · ${movingColor} to move`} <span className="text-neutral-600">({currentPly}/{moment.moves.length})</span></span>
         <span className="flex gap-1">
-          <button type="button" onClick={() => navigateToPly(Math.max(0, currentPly - 1))} disabled={currentPly === 0} aria-label="Previous move" className="rounded border border-white/10 px-3 py-1 text-sm text-neutral-200 hover:bg-white/10 disabled:text-neutral-700">←</button>
-          <button type="button" onClick={() => navigateToPly(Math.min(moment.moves.length, currentPly + 1))} disabled={currentPly >= moment.moves.length} aria-label="Next move" className="rounded border border-white/10 px-3 py-1 text-sm text-neutral-200 hover:bg-white/10 disabled:text-neutral-700">→</button>
+          <button type="button" onClick={() => navigateToPly(Math.max(0, currentPly - 1))} disabled={currentPly === 0} aria-label="Previous move" className="rounded-lg border border-white/10 px-3 py-1 text-sm text-neutral-200 hover:bg-white/10 disabled:text-neutral-700">←</button>
+          <button type="button" onClick={() => navigateToPly(Math.min(moment.moves.length, currentPly + 1))} disabled={currentPly >= moment.moves.length} aria-label="Next move" className="rounded-lg border border-white/10 px-3 py-1 text-sm text-neutral-200 hover:bg-white/10 disabled:text-neutral-700">→</button>
         </span>
       </nav>
       {isGameFinished ? <>
@@ -346,21 +346,21 @@ export default function GhostReplay({ moment, nearMisses }: { moment: GhostMomen
           ...(lines[2]?.from && lines[2]?.to ? [{ from: lines[2].from, to: lines[2].to, tint: "#f472b6", label: "Maia" }] : []),
         ]} />
       <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-        <p className="text-sky-300"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-sm bg-sky-400" />Stockfish: <strong>{lines[1]?.san ?? "unavailable"}</strong></p>
-        <p className="text-amber-200"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-sm bg-amber-300" />Typical {maiaRating ?? "unknown"}-rated player: <strong>{lines[2]?.san ?? "unavailable"}</strong> <span className="text-xs text-neutral-500">(base Maia prediction)</span></p>
+        <p className="text-sky-300"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-lg bg-sky-400" />Stockfish: <strong>{lines[1]?.san ?? "unavailable"}</strong></p>
+        <p className="text-amber-200"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-lg bg-amber-300" />Typical {maiaRating ?? "unknown"}-rated player: <strong>{lines[2]?.san ?? "unavailable"}</strong> <span className="text-xs text-neutral-500">(base Maia prediction)</span></p>
       </div>
       <p className="mt-2 text-xs text-neutral-500">{currentSan ? `Game move: ${currentSan}.` : "No game move from this position."} {predictionsAgree ? "Stockfish and Maia agree on this move; both colored arrows mark the shared prediction." : "Blue arrow and ghost piece show Stockfish's top move; pink arrow and ghost piece show Maia's behavior prediction."} A ghost piece marks its hypothetical destination.</p>
       {!isGameFinished && <div className="mt-3 flex justify-end">
         <span className="flex gap-2">
-          {currentPly === moment.ply && <button type="button" onClick={() => setAutopsyOpen(true)} className="rounded border border-white/10 px-2.5 py-1 text-[11px] text-neutral-400 hover:text-white">Blunder Autopsy card</button>}
-          <button type="button" onClick={() => setCompareOpen(true)} className="rounded border border-white/10 px-2.5 py-1 text-[11px] text-neutral-400 hover:text-white">Compare boards</button>
+          {currentPly === moment.ply && <button type="button" onClick={() => setAutopsyOpen(true)} className="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-neutral-400 hover:text-white">Blunder Autopsy card</button>}
+          <button type="button" onClick={() => setCompareOpen(true)} className="rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-neutral-400 hover:text-white">Compare boards</button>
         </span>
       </div>}
       </>}
     </div>
     {autopsyOpen && typeof document !== "undefined" && createPortal(
       <div className="ghost-share-overlay fixed inset-0 z-[1200] overflow-y-auto bg-black/85 p-4 sm:p-8" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAutopsyOpen(false); }}>
-        <section className="mx-auto my-4 max-w-3xl rounded-2xl border border-white/15 bg-[#10100f] p-5 text-white shadow-2xl sm:p-8">
+        <section className="mx-auto my-4 max-w-3xl rounded-lg border border-white/15 bg-[#10100f] p-5 text-white shadow-2xl sm:p-8">
           <div className="mb-5 flex justify-end gap-2 ghost-share-controls">
             <button type="button" onClick={() => window.print()} className="rounded-lg border border-emerald-300/30 bg-emerald-300/10 px-3 py-2 text-xs text-emerald-100 hover:bg-emerald-300/15">Print / save PDF</button>
             <button type="button" onClick={() => setAutopsyOpen(false)} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-neutral-300 hover:bg-white/5">Close</button>
@@ -404,16 +404,16 @@ export default function GhostReplay({ moment, nearMisses }: { moment: GhostMomen
     )}
     {compareOpen && typeof document !== "undefined" && createPortal(
       <div className="ghost-share-overlay fixed inset-0 z-[1000] overflow-y-auto bg-black/85 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCompareOpen(false); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="ghost-compare-title" className="mx-auto my-8 max-w-6xl rounded-2xl border border-white/10 bg-[#11110f] p-4 shadow-2xl sm:p-6">
+        <section role="dialog" aria-modal="true" aria-labelledby="ghost-compare-title" className="mx-auto my-8 max-w-6xl rounded-lg border border-white/10 bg-[#11110f] p-4 shadow-2xl sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-4">
             <div><h2 id="ghost-compare-title" className="text-sm font-medium text-white">Sliding Doors · What happened vs. alternatives</h2><p className="mt-1 text-xs text-neutral-500">Compare the resulting positions from your perspective. Maia is a typical player at the shown rating, not your specific opponent.</p></div>
-            <span className="flex gap-2 ghost-share-controls"><button type="button" onClick={() => window.print()} className="rounded border border-emerald-300/20 px-3 py-1.5 text-xs text-emerald-100 hover:bg-emerald-300/10">Print / save PDF</button><button type="button" onClick={() => setCompareOpen(false)} className="rounded border border-white/10 px-3 py-1.5 text-xs text-neutral-300 hover:bg-white/5">Close</button></span>
+            <span className="flex gap-2 ghost-share-controls"><button type="button" onClick={() => window.print()} className="rounded-lg border border-emerald-300/20 px-3 py-1.5 text-xs text-emerald-100 hover:bg-emerald-300/10">Print / save PDF</button><button type="button" onClick={() => setCompareOpen(false)} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-neutral-300 hover:bg-white/5">Close</button></span>
           </div>
           <nav className="mb-4 flex items-center justify-between rounded-lg border border-white/10 bg-black/35 px-3 py-2" aria-label="Game move navigation">
             <span className="font-mono text-xs text-neutral-400">{currentPly === moment.moves.length ? "Game end" : `Move ${Math.floor(currentPly / 2) + 1} · ${movingColor} to move`} <span className="text-neutral-600">({currentPly}/{moment.moves.length})</span></span>
             <span className="flex gap-1">
-              <button type="button" onClick={() => navigateToPly(Math.max(0, currentPly - 1))} disabled={currentPly === 0} aria-label="Previous move" className="rounded border border-white/10 px-3 py-1 text-sm text-neutral-200 hover:bg-white/10 disabled:text-neutral-700">←</button>
-              <button type="button" onClick={() => navigateToPly(Math.min(moment.moves.length, currentPly + 1))} disabled={currentPly >= moment.moves.length} aria-label="Next move" className="rounded border border-white/10 px-3 py-1 text-sm text-neutral-200 hover:bg-white/10 disabled:text-neutral-700">→</button>
+              <button type="button" onClick={() => navigateToPly(Math.max(0, currentPly - 1))} disabled={currentPly === 0} aria-label="Previous move" className="rounded-lg border border-white/10 px-3 py-1 text-sm text-neutral-200 hover:bg-white/10 disabled:text-neutral-700">←</button>
+              <button type="button" onClick={() => navigateToPly(Math.min(moment.moves.length, currentPly + 1))} disabled={currentPly >= moment.moves.length} aria-label="Next move" className="rounded-lg border border-white/10 px-3 py-1 text-sm text-neutral-200 hover:bg-white/10 disabled:text-neutral-700">→</button>
             </span>
           </nav>
           {isGameFinished ? <>
@@ -432,7 +432,7 @@ export default function GhostReplay({ moment, nearMisses }: { moment: GhostMomen
               ]} />
           </div>
           <div className="ghost-compare-lines grid gap-4 md:grid-cols-3">
-            {lines.map((line, index) => <div key={line.label} className={`rounded-xl border border-white/10 bg-black/30 p-3 ${index === 2 ? "ghost-compare-maia" : ""}`}>
+            {lines.map((line, index) => <div key={line.label} className={`rounded-lg border border-white/10 bg-black/30 p-3 ${index === 2 ? "ghost-compare-maia" : ""}`}>
               <p className="text-xs text-neutral-400">{line.label}</p>
               {line.fen ? <div className="mt-2"><ChessgroundBoard fen={line.fen} orientation={moment.playerColor} /></div> : <p className="mt-2 aspect-square content-center text-xs text-neutral-600">Unavailable</p>}
               <p className="mt-2 font-mono text-sm text-white">{line.san ?? "—"}</p>
@@ -470,14 +470,14 @@ export default function GhostReplay({ moment, nearMisses }: { moment: GhostMomen
       {currentProgressionNotice && <p className="mt-2 text-xs text-neutral-500" role="status">{currentProgressionNotice}</p>}
 
       {visibleProgression && <div className="mt-5 space-y-3">
-        {visibleProgression.lines.map((line) => <button key={line.id} type="button" onClick={() => setActiveProgressionLine(line)} disabled={line.moves.length === 0} className="block w-full rounded-xl border border-white/10 bg-black/25 p-4 text-left transition hover:border-white/20 hover:bg-white/[0.03] disabled:cursor-default disabled:opacity-60">
+        {visibleProgression.lines.map((line) => <button key={line.id} type="button" onClick={() => setActiveProgressionLine(line)} disabled={line.moves.length === 0} className="block w-full rounded-lg border border-white/10 bg-black/25 p-4 text-left transition hover:border-white/20 hover:bg-white/[0.03] disabled:cursor-default disabled:opacity-60">
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-medium text-neutral-100">{line.label}</span>
             {line.decisive && <span className="rounded-full border border-amber-300/20 bg-amber-300/10 px-2 py-1 text-[10px] text-amber-200">Decisive evaluation in line</span>}
           </span>
           <span className="mt-1 block text-xs leading-5 text-neutral-500">{line.description}</span>
           <span className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label={`${line.moves.length}-ply continuation timeline`}>
-            {line.moves.map((move, index) => <span key={`${index}-${move.uci}`} className={`min-w-14 rounded-md border px-2 py-1.5 text-center font-mono text-xs text-neutral-200 ${line.decisiveAtPly === index + 1 ? "border-amber-300/60 bg-amber-300/10" : "border-white/10 bg-white/[0.03]"}`} style={{ opacity: index < 2 ? 1 : index < 4 ? 0.8 : 0.5 }}>
+            {line.moves.map((move, index) => <span key={`${index}-${move.uci}`} className={`min-w-14 rounded-lg border px-2 py-1.5 text-center font-mono text-xs text-neutral-200 ${line.decisiveAtPly === index + 1 ? "border-amber-300/60 bg-amber-300/10" : "border-white/10 bg-white/[0.03]"}`} style={{ opacity: index < 2 ? 1 : index < 4 ? 0.8 : 0.5 }}>
               <span className="block text-[9px] text-neutral-500">{continuationPlyLabel(visibleProgression.startingFen, index, moment.playerColor)}</span>{move.san}
               {line.decisiveAtPly === index + 1 && <span className="mt-1 block text-[8px] uppercase tracking-wide text-amber-200">Decisive</span>}
             </span>)}
@@ -495,14 +495,14 @@ export default function GhostReplay({ moment, nearMisses }: { moment: GhostMomen
 
     {activeProgressionLine && visibleProgression && createPortal(
       <div className="fixed inset-0 z-[1100] overflow-y-auto bg-black/85 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveProgressionLine(null); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="progression-review-title" className="mx-auto my-5 max-w-6xl rounded-2xl border border-white/10 bg-[#11110f] p-4 shadow-2xl sm:p-6">
+        <section role="dialog" aria-modal="true" aria-labelledby="progression-review-title" className="mx-auto my-5 max-w-6xl rounded-lg border border-white/10 bg-[#11110f] p-4 shadow-2xl sm:p-6">
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
               <h2 id="progression-review-title" className="text-base font-medium text-white">{activeProgressionLine.label}</h2>
               <p className="mt-1 text-xs text-neutral-400">{activeProgressionLine.description}</p>
               {activeProgressionLine.id === "maia" && <p className="mt-1 text-[11px] text-pink-300/80">Maia behavior prediction, not a recorded game or certainty about how you would play.</p>}
             </div>
-            <button type="button" onClick={() => setActiveProgressionLine(null)} className="rounded border border-white/10 px-3 py-1.5 text-xs text-neutral-300 hover:bg-white/5">Close</button>
+            <button type="button" onClick={() => setActiveProgressionLine(null)} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-neutral-300 hover:bg-white/5">Close</button>
           </div>
           <GameReplay
             gameId={`${moment.gameId}-${currentPly}-continuation-${activeProgressionLine.id}`}
@@ -546,7 +546,7 @@ function SharedEvalBar({ lines }: { lines: ReplayLine[] }) {
     const cp = score.cp ?? (score.mate === null ? null : score.mate > 0 ? 1000 : -1000);
     return cp === null ? null : Math.max(0, Math.min(100, (Math.max(-1000, Math.min(1000, cp)) + 1000) / 2000 * 100));
   };
-  return <section className="mt-5 rounded-xl border border-white/10 bg-black/25 p-4" aria-label="Resulting position evaluation comparison">
+  return <section className="mt-5 rounded-lg border border-white/10 bg-black/25 p-4" aria-label="Resulting position evaluation comparison">
     <div className="flex items-center justify-between gap-3 text-[10px] uppercase tracking-widest text-neutral-500"><span>Worse for you</span><span>Shared evaluation · from your side</span><span>Better for you</span></div>
     <div className="relative mt-4 h-8">
       <div className="absolute inset-x-0 top-3 h-2 rounded-full" style={{ background: "linear-gradient(90deg, #7f1d1d 0%, #292524 50%, #166534 100%)" }} />

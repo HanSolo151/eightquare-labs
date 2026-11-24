@@ -8,6 +8,8 @@ import { getSparQueue } from "@/lib/dashboard/getSparQueue";
 import { getNearMisses } from "@/lib/ghost/getNearMisses";
 import GhostReplay from "@/components/board/GhostReplay";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
+import PageHeader from "@/components/ui/PageHeader";
+import Button from "@/components/ui/Button";
 
 export default function PracticePage() {
   return <Suspense fallback={<DashboardPageFallback />}><DashboardPageContent /></Suspense>;
@@ -36,17 +38,12 @@ async function DashboardPageContent() {
   const moment = recentGame ? await getGhostMoment(userId, recentGame.id) : null;
 
   return <div className="space-y-6 pb-12">
-    <header className="border-b border-white/10 pb-6">
-      <h1 className="text-2xl font-semibold sm:text-3xl">Practice queue</h1>
-      <p className="mt-2 text-sm text-neutral-400">Review unresolved flagged positions, then play them against Maia or an available opponent mimic.</p>
-    </header>
+    <PageHeader eyebrow="Practice" title="Practice queue" description="Review unresolved flagged positions, then play them against Maia or an available opponent mimic." />
 
     {moment ? <section>
       <GhostReplay key={`${moment.gameId}:${moment.ply}`} moment={moment} nearMisses={nearMisses} />
       <div className="mt-5">
-        <Link href={`/dashboard/games/${encodeURIComponent(moment.gameId)}/ghost?ply=${moment.ply}`} className="inline-flex rounded-lg border border-amber-400/30 bg-amber-400/10 px-5 py-2.5 text-sm text-amber-200 hover:bg-amber-400/20">
-          Start this spar
-        </Link>
+        <Button href={`/dashboard/games/${encodeURIComponent(moment.gameId)}/ghost?ply=${moment.ply}`} variant="primary" size="md">Start this spar</Button>
       </div>
     </section> : <p className="rounded-lg border border-dashed border-white/10 px-4 py-5 text-xs text-neutral-500">No flagged moments yet. Sync and analyze some games first.</p>}
 

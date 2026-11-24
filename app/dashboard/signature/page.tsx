@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { SyncPanel } from "@/components/dashboard/SyncPanel";
 import SignatureShareCard from "@/components/dashboard/SignatureShareCard";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
+import PageHeader from "@/components/ui/PageHeader";
 import ClaimCard from "@/components/dashboard/ClaimCard";
 import EarlyRead from "@/components/dashboard/EarlyRead";
 import NemesisSquare from "@/components/dashboard/NemesisSquare";
@@ -40,21 +41,14 @@ async function SignaturePageContent() {
     .slice(0, 3);
 
   return <div className="space-y-7 pb-12">
-    <header className="flex flex-col justify-between gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-end">
-      <div>
-        <p className="text-xs uppercase tracking-[0.28em] text-emerald-300">Player dossier</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Your playing signature</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">A snapshot of evidence from your saved games and analysis. Signals may shift as more games are evaluated.</p>
-      </div>
-      <SignatureShareCard
+    <PageHeader eyebrow="Player dossier" title="Your playing signature" description="A snapshot of evidence from your saved games and analysis. Signals may shift as more games are evaluated." aside={<SignatureShareCard
         username={data.username}
         games={data.totalGames}
         evaluatedGames={data.evaluatedGames}
         patternCount={data.weaknessSummary.patternCount}
         topOpenings={(data.playerProfile?.mostCommonOpenings ?? []).slice(0, 3)}
         tempo={(["opening", "middlegame", "endgame"] as const).map((phase) => ({ phase, seconds: data.playerProfile?.avgMoveTimeSecByPhase[phase] ?? null }))}
-      />
-    </header>
+      />} />
 
     <SyncPanel initialTotalGames={totalGames} />
 

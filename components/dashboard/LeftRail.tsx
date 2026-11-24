@@ -40,7 +40,7 @@ export function LeftRail() {
             className={`group relative flex min-h-11 w-full items-center gap-3 border-l-2 px-3 text-sm transition-colors ${active ? "border-amber-300 text-amber-200" : "border-transparent text-neutral-500 hover:text-neutral-100"} ${expanded ? "justify-start" : "justify-center"}`}>
             <RailIcon name={icon} />
             {expanded && <span>{label}</span>}
-            {!expanded && <span className="pointer-events-none absolute left-full z-50 ml-2 whitespace-nowrap rounded border border-white/10 bg-[#171719] px-2.5 py-1.5 text-xs text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{label}</span>}
+            {!expanded && <span className="pointer-events-none absolute left-full z-50 ml-2 whitespace-nowrap rounded-lg border border-white/10 bg-[#171719] px-2.5 py-1.5 text-xs text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{label}</span>}
           </Link>;
         })}
       </nav>

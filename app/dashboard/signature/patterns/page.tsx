@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getPatternsData, weaknessPatternGamesHref, weaknessPatternTagHref } from "@/lib/patterns/getPatternsData";
 import BlindSpotsExplorer from "@/components/dashboard/BlindSpotsExplorer";
+import PageHeader from "@/components/ui/PageHeader";
 import PatternProgress from "@/components/dashboard/PatternProgress";
 import { getPatternProgressDeltas } from "@/lib/dashboard/getSignatureSignals";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
@@ -23,14 +24,7 @@ async function PatternsPageContent() {
 
   return (
     <div className="space-y-7 pb-12">
-      <header className="flex flex-col justify-between gap-5 border-b border-white/10 pb-7 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs uppercase tracking-[0.28em] text-emerald-300">Spatial and recurring signals</p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Blind Spots</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Explore where flagged moves cluster, how they vary by phase and severity, and which recurring patterns have evidence in your saved games.</p>
-        </div>
-        <div className="text-xs text-neutral-400"><span className="text-white">{data.meta.gamesEvaluated}</span> / {data.meta.gamesFetched} evaluated · weakness profile <span className="capitalize">{data.meta.confidence}</span> confidence</div>
-      </header>
+      <PageHeader eyebrow="Spatial and recurring signals" title="Blind Spots" description="Explore where flagged moves cluster, how they vary by phase and severity, and which recurring patterns have evidence in your saved games." aside={<div className="text-xs text-neutral-400"><span className="text-white">{data.meta.gamesEvaluated}</span> / {data.meta.gamesFetched} evaluated · weakness profile <span className="capitalize">{data.meta.confidence}</span> confidence</div>} />
 
       <BlindSpotsExplorer bias={data.bias} heatmap={data.heatmap} />
 
@@ -47,8 +41,8 @@ async function PatternsPageContent() {
               {pattern.tags.length > 0 && <ul className="mt-3 flex flex-wrap gap-1.5">{pattern.tags.map((tag) => {
                 const tagHref = weaknessPatternTagHref(tag, pattern.occurrences);
                 return <li key={tag}>{tagHref
-                  ? <Link href={tagHref} className="rounded bg-white/5 px-2 py-1 text-[10px] text-neutral-400 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label={`Filter this pattern's games by ${tag}`}>{tag}</Link>
-                  : <span className="rounded bg-white/5 px-2 py-1 text-[10px] text-neutral-400">{tag}</span>}
+                  ? <Link href={tagHref} className="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-neutral-400 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label={`Filter this pattern's games by ${tag}`}>{tag}</Link>
+                  : <span className="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-neutral-400">{tag}</span>}
                 </li>;
               })}</ul>}
               {gamesHref && <p className="mt-3"><Link href={gamesHref} className="text-[11px] text-neutral-400 hover:text-white">Review matching games and moves</Link></p>}
@@ -91,5 +85,5 @@ function Empty({ children }: { children: string }) {
 }
 
 function EmptyState() {
-  return <section className="rounded-xl border border-dashed border-white/15 px-6 py-12 text-center"><p className="text-lg">Session unavailable</p><p className="mt-2 text-sm text-neutral-500">Sign in again to view persisted pattern data.</p></section>;
+  return <section className="rounded-lg border border-dashed border-white/15 px-6 py-12 text-center"><p className="text-lg">Session unavailable</p><p className="mt-2 text-sm text-neutral-500">Sign in again to view persisted pattern data.</p></section>;
 }

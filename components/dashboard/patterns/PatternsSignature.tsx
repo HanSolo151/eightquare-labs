@@ -9,7 +9,7 @@ export default function PatternsSignature({ data }: { data: BiasData }) {
         <h2 className="text-xl font-medium">Board signature</h2>
         <p className="mt-1 text-sm text-neutral-400">Square-level move and flag statistics from your evaluated games. Sparse samples stay neutral.</p>
       </div>
-      <div className="rounded-xl bg-[#17161A] p-5 sm:p-6">
+      <div className="rounded-lg bg-[#17161A] p-5 sm:p-6">
         <BlindSpotHeatmap data={data} />
       </div>
     </section>

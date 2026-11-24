@@ -113,7 +113,7 @@ export default function BlindSpotHeatmap({
   const remaining = Math.max(0, 20 - data.sampleSize);
 
   if (!data.meetsThreshold) {
-    return <div className="grid items-center gap-5 rounded-xl border border-white/10 bg-white/[0.015] p-4 sm:grid-cols-[minmax(180px,0.8fr)_1.2fr] sm:p-6">
+    return <div className="grid items-center gap-5 rounded-lg border border-white/10 bg-white/[0.015] p-4 sm:grid-cols-[minmax(180px,0.8fr)_1.2fr] sm:p-6">
       <GhostBoard />
       <div className="text-center sm:text-left">
         <p className="text-sm font-medium text-neutral-200">Your heatmap is taking shape</p>
@@ -126,7 +126,7 @@ export default function BlindSpotHeatmap({
   return <div>
     {showThemeControls && visibleThemes.length > 1 && <div role="group" aria-label="Heatmap view" className="mb-5 inline-flex gap-1 rounded-lg border border-white/10 bg-black/30 p-1 text-xs">
       {visibleThemes.map((item) => <button key={item.id} type="button" onClick={() => { setTheme(item.id); setHovered(null); setSelectedSquareName(null); }} aria-pressed={activeTheme === item.id}
-        className={`rounded px-3 py-2 transition ${activeTheme === item.id ? "bg-white/10 text-white" : "text-neutral-400 hover:text-white"}`}>{item.label}</button>)}
+        className={`rounded-lg px-3 py-2 transition ${activeTheme === item.id ? "bg-white/10 text-white" : "text-neutral-400 hover:text-white"}`}>{item.label}</button>)}
     </div>}
 
     <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-[minmax(300px,480px)_minmax(240px,1fr)]">
@@ -159,7 +159,7 @@ export default function BlindSpotHeatmap({
       </div>
 
       <aside className="space-y-3">
-        <section className="h-[330px] overflow-hidden rounded-xl border border-rose-300/15 bg-rose-300/[0.035] p-4 sm:p-5">
+        <section className="h-[330px] overflow-hidden rounded-lg border border-rose-300/15 bg-rose-300/[0.035] p-4 sm:p-5">
           <p className="text-[10px] uppercase tracking-[0.2em] text-rose-200/70">{focus?.label ?? "Square diagnosis"}</p>
           <p className="mt-1 font-mono text-6xl font-semibold tracking-tight text-rose-100 sm:text-7xl">{selectedSquare.square}</p>
           <p className="mt-2 text-xs leading-5 text-neutral-300">{hovered ? "Selected square" : focus?.detail ?? "No concentrated signal yet."}</p>
