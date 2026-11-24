@@ -24,11 +24,11 @@ interface SparBoardProps {
   onUserMove: (from: Key, to: Key) => void;
 }
 
-type SparStatus = "loading-style" | "your-turn" | "maia-thinking" | "error" | "game-over";
+type SparStatus = "loading-style" | "loading-maia" | "your-turn" | "maia-thinking" | "error" | "game-over";
 type SparMode = "maia" | "mimic";
 function withTimeout<T>(promise: Promise<T>, milliseconds: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Maia inference timed out.")), milliseconds);
+    const timer = setTimeout(() => reject(new Error("Maia did not respond within 60 seconds. Retry to restart the local model worker.")), milliseconds);
     promise.then(
       (value) => { clearTimeout(timer); resolve(value); },
       (error) => { clearTimeout(timer); reject(error); },
@@ -239,7 +239,7 @@ export default function PositionSpar({
     const isStale = () => sessionRef.current !== session;
     const shouldAssist = assistEnabled;
     const assistRequest = assistSessionRef.current;
-    setStatus("maia-thinking");
+    setStatus("loading-maia");
     setErrorMessage(null);
     try {
       const inferenceFen = chess.fen();
@@ -260,12 +260,14 @@ export default function PositionSpar({
         if (warmed) warmInferenceRef.current = null;
         const inference = await (warmed ?? withTimeout(infer(inferenceFen, maiaRating, humanRating), 60_000));
         if (isStale()) return;
+        setStatus("maia-thinking");
         uci = await selectTopLegalMaiaMove(inferenceFen, inference.logitsMaia);
         if (isStale()) return;
         const delay = 1_000 + Math.random() * 2_000;
         await new Promise((resolve) => setTimeout(resolve, delay));
         if (isStale()) return;
       }
+      if (treeMoveIsLegal) setStatus("maia-thinking");
       if (!uci) {
         setStatus("game-over");
         return;
@@ -292,6 +294,7 @@ export default function PositionSpar({
     } catch (err) {
       if (isStale() || isMaiaWorkerStopped(err)) return;
       console.error("Maia spar move failed:", err);
+      if (!inferOverride) localMaia.restart();
       setErrorMessage(err instanceof Error ? err.message : String(err));
       setStatus("error");
     }
@@ -455,6 +458,7 @@ export default function PositionSpar({
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
             <p aria-live="polite" className="text-neutral-300">
               {status === "loading-style" && "Loading opponent opening history…"}
+              {status === "loading-maia" && "Loading Maia’s local model…"}
               {status === "your-turn" && "Your move"}
               {status === "maia-thinking" && "Maia is thinking…"}
               {status === "error" && (errorMessage ?? "Maia could not move.")}
@@ -507,6 +511,7 @@ export default function PositionSpar({
             {assistEnabled && assistLine && <p className="text-sky-300" aria-live="polite">Stockfish&apos;s top move for you: <strong>{assistLine.san ?? "unavailable"}</strong>{assistLine.mate !== null ? ` (mate in ${Math.abs(assistLine.mate)} ${assistLine.mate > 0 ? "for you" : "against you"})` : assistLine.cp !== null ? ` (${assistLine.cp > 0 ? "+" : ""}${(assistLine.cp / 100).toFixed(2)} pawns for you)` : ""}.</p>}
             <p aria-live="polite" className="text-neutral-300">
               {status === "loading-style" && "Loading opponent opening history…"}
+              {status === "loading-maia" && "Loading Maia model…"}
               {status === "your-turn" && "Your move"}
               {status === "maia-thinking" && "Maia is thinking…"}
               {status === "error" && (errorMessage ?? "Maia could not move.")}
@@ -556,6 +561,7 @@ export default function PositionSpar({
                 </p>}
                 <p aria-live="polite" className="text-neutral-300">
                   {status === "loading-style" && "Loading opponent opening history…"}
+                  {status === "loading-maia" && "Loading Maia’s local model…"}
                   {status === "your-turn" && "Your move"}
                   {status === "maia-thinking" && "Maia is thinking…"}
                   {status === "error" && (errorMessage ?? "Maia could not move.")}

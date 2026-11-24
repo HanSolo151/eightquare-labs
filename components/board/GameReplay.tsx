@@ -190,9 +190,9 @@ export default function GameReplay({
         </nav>
         <EvalBar evalPoints={evalPoints} ply={ply} playerColor={playerColor} />
         {activeMode === "review" && <EvalTimeline moves={replayMoves} flags={flags} evalPoints={evalPoints} selectedPly={ply} onJump={setPly} />}
-        {activeMode === "review" && <section className="rounded-xl border border-white/10 bg-black/35 p-4">
+        {(activeMode === "review" || activeMode === "spar") && <section className="rounded-xl border border-white/10 bg-black/35 p-4">
           <div className="flex items-center justify-between gap-3">
-            <div><p className="text-xs uppercase tracking-widest text-neutral-500">Move list</p><p className="mt-1 text-xs text-neutral-400">Flagged moves open before the decision so you can play that position.</p></div>
+            <div><p className="text-xs uppercase tracking-widest text-neutral-500">Move list</p><p className="mt-1 text-xs text-neutral-400">{activeMode === "spar" ? "Select a move to restart Spar from before that move." : "Flagged moves open before the decision so you can play that position."}</p></div>
             <div className="flex items-center gap-1.5">
               <button type="button" onClick={() => jumpToAdjacentFlag(-1)} disabled={!canGoToPreviousFlag} aria-label="Previous flagged position" title="Previous flagged position" className="rounded border border-white/10 px-2 py-1 text-xs text-neutral-300 hover:bg-white/10 disabled:text-neutral-700">←</button>
               <button type="button" onClick={jumpToFirstFlag} disabled={flaggedPlies.length === 0} className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-neutral-400 hover:border-amber-200/40 hover:text-amber-100 disabled:cursor-default">{flags.length} flags</button>
@@ -202,11 +202,12 @@ export default function GameReplay({
           {replayMoves.length === 0 ? <p className="mt-5 text-sm text-neutral-500">No saved moves for this game.</p> : <ol ref={moveListRef} className="mt-4 grid max-h-[420px] grid-cols-2 content-start gap-1 overflow-y-auto sm:grid-cols-3">
             {replayMoves.map((san, index) => {
               const flag = flagsByPly.get(index);
-              const active = flag ? ply === index : ply === index + 1;
+              const active = activeMode === "spar" ? ply === index : flag ? ply === index : ply === index + 1;
               const isWhite = index % 2 === 0;
+              const targetPly = activeMode === "spar" || flag ? index : index + 1;
               return <li key={`${index}-${san}`} data-flag-ply={flag ? index : undefined} className={`flex min-w-0 items-center rounded px-1 ${active ? "bg-emerald-300/15" : "hover:bg-white/5"}`}>
                 {isWhite && <span className="shrink-0 pr-1 text-[10px] text-neutral-600">{Math.floor(index / 2) + 1}.</span>}
-                <button type="button" onClick={() => setPly(flag ? index : index + 1)} className="min-w-0 flex-1 truncate py-1.5 text-left text-xs text-neutral-200" aria-current={active ? "step" : undefined} title={flag ? `Review ${Math.floor(index / 2) + 1}${isWhite ? ". White" : "... Black"} ${san} from before the decision` : `Go to ${Math.floor(index / 2) + 1}${isWhite ? ". White" : "... Black"} ${san}`}>
+                <button type="button" onClick={() => setPly(targetPly)} className="min-w-0 flex-1 truncate py-1.5 text-left text-xs text-neutral-200" aria-current={active ? "step" : undefined} title={activeMode === "spar" || flag ? `Start from before move ${Math.floor(index / 2) + 1}${isWhite ? ". White" : "... Black"} ${san}` : `Go to ${Math.floor(index / 2) + 1}${isWhite ? ". White" : "... Black"} ${san}`}>
                   {san}{flag && <span className={`ml-1.5 inline-block size-1.5 rounded-full align-middle ${severityDot(flag.severity)}`} aria-label={`${flag.severity} flag`} title={`${flag.severity} flag`} />}
                 </button>
               </li>;
@@ -222,8 +223,8 @@ export default function GameReplay({
           {currentFlag.timeSpentSec > 0 && currentFlag.phaseAvgSec > 0 && <LiveGameContext phase={currentFlag.gamePhase} timeSpentSec={currentFlag.timeSpentSec} phaseAvgSec={currentFlag.phaseAvgSec} opponentUsername={opponentUsername} />}
           {currentFlag.patternDescription && <p className="mt-2 text-xs leading-5 text-neutral-300">This matches a recurring weakness: <strong>{currentFlag.patternDescription}</strong>.</p>}
           {activeMode === "review" && <button type="button" onClick={() => setActiveMode("compare")} className="mt-4 inline-flex rounded-lg border border-amber-300/30 bg-amber-300/10 px-4 py-2.5 text-xs font-medium text-amber-100 hover:bg-amber-300/15">Compare moves →</button>}
-        </section> : <section className="rounded-xl border border-white/10 p-4 text-xs text-neutral-500">{ply === 0 ? "Starting position" : "No stored flag for this move."}</section>}
-        <p className="text-[10px] leading-5 text-neutral-600">This replay uses your saved game record and analysis. It does not fetch the game from Lichess.</p>
+        </section> : activeMode === "spar" ? <section className="rounded-xl border border-white/10 p-4 text-xs text-neutral-400">Spar starts from the saved position at {ply} / {replayMoves.length} ply. Choose any move above to change the starting point.</section> : <section className="rounded-xl border border-white/10 p-4 text-xs text-neutral-500">{ply === 0 ? "Starting position" : "No stored flag for this move."}</section>}
+        {activeMode !== "spar" && <p className="text-[10px] leading-5 text-neutral-600">This replay uses your saved game record and analysis. It does not fetch the game from Lichess.</p>}
       </div>
     </div>
   );
