@@ -91,7 +91,7 @@ async function SignaturePageContent() {
     <section className="space-y-3">
       <div className="flex items-end justify-between gap-3 border-b border-white/10 pb-2">
         <div><p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Board bias</p><h2 className="mt-1 text-lg font-medium">Most flagged destination squares</h2></div>
-        <Link href="/dashboard/signature/heatmap" className="text-xs text-neutral-400 hover:text-white">Open heatmap →</Link>
+        <Link href="/dashboard/signature/patterns" className="text-xs text-neutral-400 hover:text-white">Open blind spots →</Link>
       </div>
       {topSquares.length ? <ol className="divide-y divide-white/[0.07]">
         {topSquares.map((square) => <li key={square.square} className="flex items-center justify-between gap-3 py-3 text-sm">

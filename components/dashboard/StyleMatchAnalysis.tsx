@@ -8,7 +8,7 @@ import { MATCHING_CONFIG } from "@/config/matching";
 import { PHASES, type MatchPhase, type StyleVector, type VectorCalibration } from "@/lib/matching/vectorSchema";
 import type { EvalPoint, GameEval, ParsedGame } from "@/types";
 
-export interface WinAnalysisGame {
+export interface StyleMatchGame {
   id: string;
   opponentUsername: string;
   opponentRating: number | null;
@@ -48,24 +48,24 @@ interface MoveQuality {
   count: number;
 }
 
-interface WinResult {
+interface StyleMatchResult {
   phases: PhaseResult[];
   overall: { name: string; distance: number; phaseCount: number } | null;
   qualityByPhase: Partial<Record<MatchPhase, MoveQuality>>;
   pressure: { pressured: MoveQuality; other: MoveQuality } | null;
 }
 
-export default function WinsAnalysis({
+export default function StyleMatchAnalysis({
   games,
   profiles,
   calibration,
 }: {
-  games: WinAnalysisGame[];
+  games: StyleMatchGame[];
   profiles: StyleProfile[];
   calibration: VectorCalibration | null;
 }) {
   const [selectedId, setSelectedId] = useState(games[0]?.id ?? "");
-  const [analysisByGame, setAnalysisByGame] = useState<Record<string, { analysis: WinResult | null; failed: boolean }>>({});
+  const [analysisByGame, setAnalysisByGame] = useState<Record<string, { analysis: StyleMatchResult | null; failed: boolean }>>({});
   const analyzedIds = useRef(new Set<string>());
   const selected = games.find((game) => game.id === selectedId) ?? games[0];
   useEffect(() => {
@@ -93,7 +93,7 @@ export default function WinsAnalysis({
       const game = pending[index++];
       analyzedIds.current.add(game.id);
       try {
-        setAnalysisByGame((current) => ({ ...current, [game.id]: { analysis: analyzeWin(game, profiles, calibration), failed: false } }));
+        setAnalysisByGame((current) => ({ ...current, [game.id]: { analysis: analyzeStyleMatch(game, profiles, calibration), failed: false } }));
       } catch (error) {
         console.error("Could not analyze saved win", { gameId: game.id, error });
         setAnalysisByGame((current) => ({ ...current, [game.id]: { analysis: null, failed: true } }));
@@ -115,7 +115,7 @@ export default function WinsAnalysis({
   return <div className="grid gap-5 xl:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.7fr)]">
     <section className="space-y-2">
       <div className="flex items-end justify-between gap-3 pb-2">
-        <div><p className="text-xs uppercase tracking-widest text-neutral-500">Saved wins</p><p className="mt-1 text-xs text-neutral-500">Pick a game to analyze</p></div>
+        <div><p className="text-xs uppercase tracking-widest text-neutral-500">Saved winning games</p><p className="mt-1 text-xs text-neutral-500">Pick a game to analyze</p></div>
         <span className="text-[10px] text-neutral-600">{games.length} on this page</span>
       </div>
       {games.map((game) => {
@@ -134,7 +134,7 @@ export default function WinsAnalysis({
 
     <section className="min-w-0 space-y-4">
       <header className="rounded-xl border border-white/10 bg-black/35 p-4 sm:p-5">
-        <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-200/70">Win review · {selected.playerColor}</p>
+        <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-200/70">Style Match review · {selected.playerColor}</p>
         <h2 className="mt-2 text-xl font-semibold">vs {selected.opponentUsername}</h2>
         <p className="mt-1 text-xs text-neutral-400">{selected.openingName ?? "Opening unavailable"}{selected.openingEco ? ` · ${selected.openingEco}` : ""} · {selected.rated ? "rated" : "casual"}{selected.playerRating ? ` · your rating ${selected.playerRating}` : ""}</p>
         <p className="mt-3 text-xs leading-5 text-neutral-500">The comparison runs in this browser. Similarity is a broad style resemblance from phase-level moves; it is not a playing-strength score or an identical-line claim.</p>
@@ -172,7 +172,7 @@ export default function WinsAnalysis({
           </div>
 
           <section className="rounded-xl border border-white/10 bg-black/30 p-4 sm:p-5">
-            <p className="text-[10px] uppercase tracking-widest text-neutral-500">How this win held up</p>
+            <p className="text-[10px] uppercase tracking-widest text-neutral-500">How this game held up</p>
             {analysis.pressure ? <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <QualityCard title="Under time pressure" quality={analysis.pressure.pressured} />
               <QualityCard title="With more time" quality={analysis.pressure.other} />
@@ -194,11 +194,11 @@ function QualityCard({ title, quality }: { title: string; quality: MoveQuality }
   </div>;
 }
 
-function hasCompleteEvaluation(game: WinAnalysisGame): boolean {
+function hasCompleteEvaluation(game: StyleMatchGame): boolean {
   return Boolean(game.evaluation && game.moves.length > 0 && game.evaluation.points.length === game.moves.length);
 }
 
-function analyzeWin(game: WinAnalysisGame, profiles: StyleProfile[], calibration: VectorCalibration): WinResult | null {
+function analyzeStyleMatch(game: StyleMatchGame, profiles: StyleProfile[], calibration: VectorCalibration): StyleMatchResult | null {
   if (!hasCompleteEvaluation(game) || !game.evaluation) return null;
   const parsed: ParsedGame = {
     id: game.id,
@@ -250,7 +250,7 @@ function analyzeWin(game: WinAnalysisGame, profiles: StyleProfile[], calibration
   const overall = [...distancesByPlayer.values()]
     .map((player) => ({ name: player.name, phaseCount: player.distances.length, distance: Math.sqrt(player.distances.reduce((sum, distance) => sum + distance ** 2, 0) / player.distances.length) }))
     .sort((a, b) => a.distance - b.distance)[0] ?? null;
-  const quality = moveQuality(game);
+  const quality = styleMatchMoveQuality(game);
   return { phases: PHASES.flatMap((phase) => byPhase[phase] ? [byPhase[phase]!] : []), overall, ...quality };
 }
 
@@ -272,7 +272,7 @@ function describeStyle(vector: StyleVector, normalized: StyleVector, phaseCalibr
   return lines.slice(0, 2);
 }
 
-function moveQuality(game: WinAnalysisGame): Pick<WinResult, "qualityByPhase" | "pressure"> {
+function styleMatchMoveQuality(game: StyleMatchGame): Pick<StyleMatchResult, "qualityByPhase" | "pressure"> {
   const phaseSamples = new Map<MatchPhase, number[]>();
   const pressured: number[] = [];
   const other: number[] = [];
@@ -314,9 +314,9 @@ function phaseForPly(ply: number): MatchPhase {
 
 function pressureTakeaway(pressured: MoveQuality, other: MoveQuality): string {
   const difference = pressured.averageDrop - other.averageDrop;
-  if (difference <= -0.05) return "In this win, your evaluated moves held up better under the lower clock than with more time.";
-  if (difference >= 0.05) return "In this win, your estimated evaluation drops were larger under the lower clock; those moments are useful to review.";
-  return "In this win, your estimated move quality was similar in the lower-clock and more-time groups.";
+  if (difference <= -0.05) return "In this game, your evaluated moves held up better under the lower clock than with more time.";
+  if (difference >= 0.05) return "In this game, your estimated evaluation drops were larger under the lower clock; those moments are useful to review.";
+  return "In this game, your estimated move quality was similar in the lower-clock and more-time groups.";
 }
 
 function phaseQualityTakeaway(qualityByPhase: Partial<Record<MatchPhase, MoveQuality>>): string | null {
@@ -325,5 +325,5 @@ function phaseQualityTakeaway(qualityByPhase: Partial<Record<MatchPhase, MoveQua
   const mostSteady = [...phases].sort((a, b) => a.quality.averageDrop - b.quality.averageDrop)[0]!;
   const mostDifficult = [...phases].sort((a, b) => b.quality.averageDrop - a.quality.averageDrop)[0]!;
   if (mostSteady.phase === mostDifficult.phase) return `Your ${mostSteady.phase} was the most stable phase with enough evaluated moves.`;
-  return `Most stable phase in this win: ${mostSteady.phase}. Largest average evaluation drops: ${mostDifficult.phase}.`;
+  return `Most stable phase in this game: ${mostSteady.phase}. Largest average evaluation drops: ${mostDifficult.phase}.`;
 }
