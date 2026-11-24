@@ -35,6 +35,18 @@ body {
   background-size: 32px 32px;
 }
 
+@keyframes dashboard-route-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-section-transition:not(:has(.dashboard-subroute-transition)):not(:has([aria-busy="true"])),
+  .dashboard-subroute-transition:not(:has([aria-busy="true"])) {
+    animation: dashboard-route-enter 180ms ease-out both;
+  }
+}
+
 @media print {
   body:has(.ghost-share-overlay, .signature-share-overlay) * { visibility: hidden !important; }
   .ghost-share-overlay,
