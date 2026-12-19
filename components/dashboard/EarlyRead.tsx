@@ -1,4 +1,6 @@
 import ClaimCard from "@/components/dashboard/ClaimCard";
+import Card from "@/components/ui/Card";
+import Pill from "@/components/ui/Pill";
 
 type ObservedFlag = {
   gameId: string;
@@ -22,16 +24,14 @@ export default function EarlyRead({ flags, evaluatedGames, totalGames }: {
   const leading = phaseRows[0];
   const recurring = leading ? leading.gameCount >= 3 : false;
 
-  return <section className="border-y border-white/10 py-5">
+  return <Card className="space-y-1 p-5 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Early read · from saved analysis</p>
         <h2 className="mt-2 text-lg font-medium">Signals to watch</h2>
         <p className="mt-1 text-xs leading-5 text-neutral-500">A useful first read from evaluated games. These are engine flagged evaluation drops, not a complete measure of how well you played.</p>
       </div>
-      <span className={`rounded-full border px-3 py-1 text-xs ${recurring ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-200" : "border-amber-300/25 bg-amber-300/10 text-amber-100"}`}>
-        {recurring ? "Seen across games" : "Early signal"}
-      </span>
+      <Pill variant={recurring ? "positive" : "primary"}>{recurring ? "Seen across games" : "Early signal"}</Pill>
     </div>
 
     {leading ? <>
@@ -54,12 +54,12 @@ export default function EarlyRead({ flags, evaluatedGames, totalGames }: {
           <span className="text-neutral-500">{row.avgCp} cp average · {row.rows.length} flagged {row.rows.length === 1 ? "move" : "moves"} in {row.gameCount} {row.gameCount === 1 ? "game" : "games"}</span>
         </li>)}
       </ul>}
-    </> : <p className="mt-5 rounded-lg border border-dashed border-white/10 px-4 py-5 text-xs leading-5 text-neutral-500">
+    </> : <Card variant="dashed" className="mt-5 text-xs leading-5 text-neutral-500">
       {evaluatedGames > 0
         ? `${evaluatedGames} ${evaluatedGames === 1 ? "game has" : "games have"} been evaluated, but no significant flagged drops are stored. That is a positive result; it does not mean there is no room to improve.`
         : totalGames > 0
           ? `${totalGames} games are synced. Their evaluations are still needed before phase level signals can be summarized.`
           : "Sync a game and let its evaluation finish to build your first evidence based read."}
-    </p>}
-  </section>;
+    </Card>}
+  </Card>;
 }

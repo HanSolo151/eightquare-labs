@@ -5,9 +5,12 @@ import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { isStyleVector, PHASES, type MatchPhase, type PhaseVectorCalibration, type StyleVector, type VectorCalibration } from "@/lib/matching/vectorSchema";
-import WinsAnalysis, { type WinAnalysisGame } from "@/components/dashboard/WinsAnalysis";
+import StyleMatchAnalysis, { type StyleMatchGame } from "@/components/dashboard/StyleMatchAnalysis";
 import type { EvalPoint } from "@/types";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
+import PageHeader from "@/components/ui/PageHeader";
+import Card from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
 
 const PAGE_SIZE = 10;
 
@@ -38,7 +41,7 @@ async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: 
   const userId = getSessionUserId(session);
   if (!userId) redirect("/login");
   const requestedPage = query.page && /^\d+$/.test(query.page) ? Math.max(1, Number(query.page)) : 1;
-  const [totalWins, profileRows, calibrationRows] = await Promise.all([
+  const [totalStyleMatchGames, profileRows, calibrationRows] = await Promise.all([
     prisma.game.count({ where: { userId, result: "win" } }),
     prisma.bigshotPhaseProfile.findMany({
       include: { bigshot: { select: { name: true } } },
@@ -46,7 +49,7 @@ async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: 
     }),
     prisma.bigshotVectorCalibration.findMany(),
   ]);
-  const pages = Math.max(1, Math.ceil(totalWins / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(totalStyleMatchGames / PAGE_SIZE));
   const page = Math.min(requestedPage, pages);
   const gameRows = await prisma.game.findMany({
     where: { userId, result: "win" },
@@ -61,7 +64,7 @@ async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: 
       vanityEvaluationJob: { select: { status: true } },
     },
   });
-  const games: WinAnalysisGame[] = gameRows.map((game) => ({
+  const games: StyleMatchGame[] = gameRows.map((game) => ({
     id: game.id,
     opponentUsername: game.opponentUsername,
     opponentRating: game.opponentRating,
@@ -101,22 +104,15 @@ async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: 
   const profileReady = profiles.length === 90 && calibration !== null;
 
   return <div className="space-y-7 pb-12">
-    <header className="flex flex-col justify-between gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-end">
-      <div>
-        <p className="text-xs uppercase tracking-[0.28em] text-emerald-300">Style analysis</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Style Match</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Choose a win to compare your opening, middlegame, and endgame style with the 30-player library. This view is wins-only; the comparison runs in your browser using saved moves and evaluation.</p>
-      </div>
-      <span className="text-xs tabular-nums text-neutral-400">{totalWins.toLocaleString()} saved wins</span>
-    </header>
+    <PageHeader eyebrow="Style analysis" title="Style Match" description="Choose a win to compare your opening, middlegame, and endgame style with the 30-player library. This view is wins-only; the comparison runs in your browser using saved moves and evaluation." aside={<span className="text-xs tabular-nums text-neutral-400">{totalStyleMatchGames.toLocaleString()} saved winning games</span>} />
 
-    {!profileReady && <p role="status" className="rounded-lg border border-amber-200/20 bg-amber-200/[0.04] p-3 text-xs text-amber-100">The style library is not available right now.</p>}
-    {totalWins === 0 ? <section className="rounded-xl border border-dashed border-white/15 bg-black/30 px-6 py-12 text-center">
+    {!profileReady && <Card role="status" className="border-amber-300/20 bg-amber-300/[0.04] text-xs text-amber-100">The style library is not available right now.</Card>}
+    {totalStyleMatchGames === 0 ? <Card variant="dashed" className="px-6 py-12 text-center">
       <p className="text-lg">No wins in your archive yet</p>
       <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-500">Sync your Lichess games from the Dossier. New wins will appear here as they are saved.</p>
-      <Link href="/dashboard/signature" className="mt-5 inline-flex text-sm text-emerald-200 hover:text-white">Open Signature →</Link>
-    </section> : <>
-      <WinsAnalysis games={games} profiles={profiles} calibration={profileReady ? calibration : null} />
+      <Button href="/dashboard/signature" variant="primary" className="mt-5">Open Signature →</Button>
+    </Card> : <>
+      <StyleMatchAnalysis games={games} profiles={profiles} calibration={profileReady ? calibration : null} />
       {pages > 1 && <nav aria-label="Win pages" className="flex items-center justify-between border-t border-white/10 pt-4 text-sm">
         {page > 1 ? <Link href={`/dashboard/signature/style-match?page=${page - 1}`} className="text-neutral-300 hover:text-white">← Newer wins</Link> : <span className="text-neutral-700">← Newer wins</span>}
         <span className="text-xs tabular-nums text-neutral-500">Page {page} / {pages}</span>

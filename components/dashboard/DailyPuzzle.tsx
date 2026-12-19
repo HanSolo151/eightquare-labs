@@ -7,6 +7,8 @@ import type { Key } from "chessground/types";
 import ChessgroundBoard from "@/components/board/ChessgroundBoard";
 import { evalFenMultiPv, type MultiPvLine } from "@/lib/eval/stockfishEngine";
 import type { DailyPuzzle as DailyPuzzleData } from "@/lib/puzzle/getDailyPuzzle";
+import Card from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
 
 type Status = "idle" | "checking" | "saving" | "correct" | "incorrect" | "error";
 const DAILY_PUZZLE_NEAR_EQUAL_CP = 25;
@@ -103,7 +105,7 @@ export default function DailyPuzzle({ puzzle }: { puzzle: DailyPuzzleData }) {
   }
 
   const interactive = prepared && !solved && status !== "checking" && status !== "saving" && !busySkipping;
-  return <div className="rounded-xl border border-white/10 bg-black/35 p-4">
+  return <Card variant="muted" className="p-5 sm:p-6">
     <p className="text-xs text-neutral-400">Your {puzzle.severity}-severity missed move from a game against {puzzle.opponentUsername}.</p>
     <label className="mt-3 inline-flex cursor-pointer items-center gap-2 text-xs text-neutral-400">
       <input type="checkbox" checked={acceptNearEqual} onChange={(event) => setAcceptNearEqual(event.target.checked)} disabled={solved || status === "checking" || status === "saving"} />
@@ -116,7 +118,7 @@ export default function DailyPuzzle({ puzzle }: { puzzle: DailyPuzzleData }) {
       {prepareFailed ? "Stockfish could not prepare this puzzle." : "Preparing Stockfish lines…"}
     </p>}
     {prepareFailed && <div className="mt-2 text-center">
-      <button type="button" onClick={() => { setPrepareFailed(false); setPrepareAttempt((attempt) => attempt + 1); }} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-neutral-300 hover:bg-white/10">Retry engine</button>
+      <Button type="button" onClick={() => { setPrepareFailed(false); setPrepareAttempt((attempt) => attempt + 1); }}>Retry engine</Button>
     </div>}
     <p className="mt-3 min-h-5 text-center text-xs" aria-live="polite">
       {status === "checking" && "Checking your move…"}
@@ -126,7 +128,7 @@ export default function DailyPuzzle({ puzzle }: { puzzle: DailyPuzzleData }) {
       {status === "error" && "Could not complete that action. You can try again."}
     </p>
     <div className="mt-3 flex justify-center gap-3">
-      <button type="button" onClick={() => void skip()} disabled={busySkipping || status === "checking" || status === "saving" || solved} className="rounded-lg border border-white/10 px-4 py-2 text-xs text-neutral-300 hover:bg-white/10 disabled:opacity-40">{busySkipping ? "Skipping…" : "Skip"}</button>
+      <Button type="button" onClick={() => void skip()} disabled={busySkipping || status === "checking" || status === "saving" || solved}>{busySkipping ? "Skipping…" : "Skip"}</Button>
     </div>
-  </div>;
+  </Card>;
 }

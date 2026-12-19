@@ -6,6 +6,9 @@ import type { Key } from "chessground/types";
 import ChessgroundBoard from "./ChessgroundBoard";
 import PositionSpar from "./PositionSpar";
 import UsernameForm from "./UsernameForm";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import Pill from "@/components/ui/Pill";
 import VerdictCard from "./VerdictCard";
 import { dismissalId, isDismissed, loadDismissed, saveDismissed } from "@/lib/dismissals";
 import { isMaiaWorkerStopped, useMaiaWorker } from "@/lib/maia/useMaiaWorker";
@@ -123,6 +126,9 @@ export default function GamePanel({
   authenticatedUserId?: string | null;
 }) {
   const [username, setUsername] = useState<string | null>(null);
+  const [provider, setProvider] = useState<"lichess" | "chesscom">("lichess");
+  const [chessUsername, setChessUsername] = useState("");
+  const [providers, setProviders] = useState<"lichess" | "chesscom" | "both">("lichess");
   const [data, setData] = useState<GameData | null>(null);
   const [gameIdx, setGameIdx] = useState(0);
   const [ply, setPly] = useState(0);
@@ -270,12 +276,27 @@ export default function GamePanel({
 
   // --- Step 12: auto-load last-used username on mount, skipping the intake form ---
   useEffect(() => {
-    const last = authenticatedUsername ?? loadLastUsername();
-    startTransition(() => {
-      if (last) setUsername(last);
-      setInitialUsernameChecked(true);
-    });
-  }, [authenticatedUsername]);
+    let active = true;
+    void (async () => {
+      if (authenticatedUserId) {
+        try {
+          const response = await fetch("/api/account/preferences", { cache: "no-store" });
+          if (response.ok) {
+            const prefs = await response.json() as { username: string; chessComUsername: string | null; historyProviders: "lichess" | "chesscom" | "both" };
+            if (!active) return;
+            setChessUsername(prefs.chessComUsername ?? ""); setProviders(prefs.historyProviders);
+            setProvider(prefs.historyProviders === "chesscom" ? "chesscom" : "lichess");
+            const initial = prefs.historyProviders === "chesscom" ? prefs.chessComUsername : prefs.username;
+            startTransition(() => { if (initial) setUsername(initial); setInitialUsernameChecked(true); });
+            return;
+          }
+        } catch { /* show username form if preferences are unavailable */ }
+      }
+      const last = authenticatedUsername ?? loadLastUsername();
+      startTransition(() => { if (last) setUsername(last); setInitialUsernameChecked(true); });
+    })();
+    return () => { active = false; };
+  }, [authenticatedUsername, authenticatedUserId]);
 
   useEffect(() => {
     if (!username) return;
@@ -286,7 +307,8 @@ export default function GamePanel({
     });
     saveLastUsername(username);
 
-    const cached = loadCachedGameData(username);
+    const cacheProvider = `${providers}:${chessUsername}`;
+    const cached = loadCachedGameData(username, cacheProvider);
     if (cached && isGameData(cached) && Number.isFinite(cached.fetchedAt)) {
       const normalizedCache = normalizeGameData(cached);
       // Serve the cache immediately, no network call, no loading spinner —
@@ -309,7 +331,7 @@ export default function GamePanel({
     // back to the original live-fetch path from Step 5.
     fetchLive(username);
 
-  }, [username]);
+  }, [username, provider, providers, chessUsername]);
 
   function fetchLive(forUsername: string, showLoading = true) {
     const requestId = ++fetchRequestIdRef.current;
@@ -320,7 +342,7 @@ export default function GamePanel({
     void (async () => {
       try {
         const response = await fetch(
-          `/api/games?username=${encodeURIComponent(forUsername)}`
+          `/api/games?username=${encodeURIComponent(providers === "chesscom" ? "" : forUsername)}&provider=${provider}&chessUsername=${encodeURIComponent(chessUsername || (providers === "chesscom" ? forUsername : ""))}&providers=${providers}`
         );
         const payload: unknown = await response.json();
         if (!response.ok) {
@@ -337,7 +359,7 @@ export default function GamePanel({
 
         const normalizedData = normalizeGameData(payload);
         setData(normalizedData);
-        saveCachedGameData(forUsername, normalizedData);
+        saveCachedGameData(forUsername, normalizedData, `${providers}:${chessUsername}`);
         const fetchedAt = Date.now();
         setDataFetchedAt(fetchedAt);
         setGameIdx(0);
@@ -609,7 +631,7 @@ export default function GamePanel({
         setData((current) => {
           if (!current || current.games !== games) return current;
           const updated = { ...current, flagged };
-          saveCachedGameData(username, updated);
+          saveCachedGameData(username, updated, `${providers}:${chessUsername}`);
           return updated;
         });
         if (evalPushes.length > 0) {
@@ -943,12 +965,12 @@ export default function GamePanel({
 
   
   if (!initialUsernameChecked) return null; // avoid a flash of the form before we've checked localStorage
-  if (!username) return <UsernameForm onSubmit={setUsername} />;
+  if (!username) return <UsernameForm onSubmit={(name, chessName, sources) => { setProvider(sources === "chesscom" ? "chesscom" : "lichess"); setProviders(sources); setChessUsername(chessName); setUsername(name || chessName); }} />;
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center gap-4 text-sm text-neutral-500">
         <span className="animate-pulse">Loading games…</span>
-        <button type="button" className="text-neutral-400 underline-offset-4 hover:text-white hover:underline" onClick={switchAccount}>Switch account</button>
+        <Button type="button" variant="ghost" onClick={switchAccount} className="underline underline-offset-4">Switch account</Button>
       </div>
     );
   }
@@ -957,8 +979,8 @@ export default function GamePanel({
     return (
       <div>
         {loadError ? `Could not load games: ${loadError}` : "No games found."}{" "}
-        {loadError && <button type="button" onClick={() => fetchLive(username)}>Retry</button>}{" "}
-        <button type="button" onClick={switchAccount}>Switch account</button>
+        {loadError && <Button type="button" onClick={() => fetchLive(username)}>Retry</Button>}{" "}
+        <Button type="button" onClick={switchAccount}>Switch account</Button>
       </div>
     );
   }
@@ -985,10 +1007,10 @@ export default function GamePanel({
               {dataFetchedAt && isStale({ ...data, fetchedAt: dataFetchedAt })
                 ? " (stale)"
                 : ""}{" "}
-              — <button type="button" onClick={refreshData} disabled={refreshing}>
+              — <Button type="button" onClick={refreshData} disabled={refreshing}>
                 {refreshing ? "Refreshing…" : "Refresh"}
-              </button>{" "}
-              <button type="button" onClick={switchAccount}>Switch account</button>
+              </Button>{" "}
+              <Button type="button" onClick={switchAccount}>Switch account</Button>
             </span>
           )}
           {loadError && <span className="text-rose-300">Refresh failed: {loadError}</span>}
@@ -1023,21 +1045,21 @@ export default function GamePanel({
 
         {replay && liveChess ? (
           <>
-            {activeFlag && <div className="mb-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+            {activeFlag && <Card className="mb-3 p-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-sm font-medium text-neutral-100">Why this position</h2>
                 <span className="text-xs text-neutral-500">Move {activeFlag.moveNumber} · {activeFlag.san} · {activeFlag.severity} severity</span>
               </div>
               <p className="mt-2 text-sm leading-5 text-neutral-300">{activeFlag.explanation}</p>
               <p className="mt-2 text-xs text-neutral-500">{activeFlag.cpLoss === null ? "Forced-mate evaluation" : `Eval loss: ${(activeFlag.cpLoss / 100).toFixed(1)} pawns`}{activeFlag.evalConfidence === "degraded" || activeFlag.evalConfidence === "degraded_mate_only" ? " · lower-depth estimate; review with caution" : ""}{activeFlag.timeSpentSec > 0 ? ` · played in ${activeFlag.timeSpentSec.toFixed(1)}s` : ""}</p>
-            </div>}
+            </Card>}
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-neutral-400" aria-live="polite">
               {turnMode === null ? <span className="text-neutral-500">Choosing Maia’s move…</span> : (
-                <span className="rounded border border-white/10 bg-white/5 px-2 py-1">
+                <Pill>
                   {turnMode === "mimic" && game?.opponentUsername
                     ? `Opening-tree mimic · ${game.opponentUsername}`
                     : "Base Maia"}
-                </span>
+                </Pill>
               )}
             </div>
             <ChessgroundBoard
@@ -1050,7 +1072,7 @@ export default function GamePanel({
               lastMove={lastMove}
               onUserMove={handleUserMove}
             />
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-neutral-300">
+            <Card variant="muted" className="mt-3 flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm text-neutral-300">
               <div className="flex items-center gap-2">
                 <span className={`h-2 w-2 rounded-full ${replayStatus === "your-turn" ? "animate-pulse bg-amber-400" : "bg-neutral-600"}`} />
                 {replayStatus === "your-turn" && "Your move"}
@@ -1058,17 +1080,17 @@ export default function GamePanel({
                 {replayStatus === "maia-error" && (
                   <>
                   Maia couldn&apos;t produce a move.{" "}
-                    <button type="button" onClick={retryMaiaTurn}>Retry Maia&apos;s move</button>
+                    <Button type="button" onClick={retryMaiaTurn}>Retry Maia&apos;s move</Button>
                   </>
                 )}
                 {replayStatus === "game-over" && "Game over"}
               </div>
 
               {replayStatus !== "game-over" && (
-                 <button type="button" className="text-xs text-neutral-500 hover:text-white" onClick={exitReplay}>Exit replay</button>
+                 <Button type="button" variant="ghost" size="sm" className="text-xs text-neutral-500" onClick={exitReplay}>Exit replay</Button>
              )}
 
-            </div>
+            </Card>
 
             {/* Reserved for Phase 3: pivot-move context (activeFlag.pivotMove),
                 shown while replay is in progress, not just at game-over. Null
@@ -1126,17 +1148,17 @@ export default function GamePanel({
             const moveNumber = Math.floor(i / 2) + 1;
             const flag = flagsForGame.find((f) => f.ply === i);
             return (
-              <li
-                key={i}
-                onClick={() => {
-                  setPly(i + 1);
-                  exitReplay();
-                }}
-                className={`cursor-pointer border-l-2 px-2 py-1 font-mono text-sm transition-colors duration-150 hover:bg-white/5 ${flag ? flagClass(flag.severity) : "border-transparent text-neutral-400"}`}
-              >
-                {i % 2 === 0 ? `${moveNumber}. ` : ""}
-                {san}
-                {flag && <span className="ml-2 text-xs text-neutral-500">· {flag.severity}</span>}
+              <li key={i} className="list-none">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => { setPly(i + 1); exitReplay(); }}
+                  aria-label={`Review move ${moveNumber}${i % 2 === 0 ? ". White" : "... Black"} ${san}`}
+                  className={`w-full justify-start border-l-2 text-left font-mono text-sm ${flag ? flagClass(flag.severity) : "border-transparent text-neutral-400"}`}
+                >
+                  {i % 2 === 0 ? `${moveNumber}. ` : ""}{san}
+                  {flag && <span className="ml-2 text-xs text-neutral-500">· {flag.severity}</span>}
+                </Button>
               </li>
             );
           })}

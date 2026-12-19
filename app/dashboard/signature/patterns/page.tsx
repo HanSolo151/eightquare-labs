@@ -4,9 +4,12 @@ import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getPatternsData, weaknessPatternGamesHref, weaknessPatternTagHref } from "@/lib/patterns/getPatternsData";
 import BlindSpotsExplorer from "@/components/dashboard/BlindSpotsExplorer";
+import PageHeader from "@/components/ui/PageHeader";
 import PatternProgress from "@/components/dashboard/PatternProgress";
 import { getPatternProgressDeltas } from "@/lib/dashboard/getSignatureSignals";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
+import Card from "@/components/ui/Card";
+import Pill from "@/components/ui/Pill";
 
 export default function SignaturePatternsPage() {
   return <Suspense fallback={<DashboardPageFallback />}><PatternsPageContent /></Suspense>;
@@ -23,21 +26,14 @@ async function PatternsPageContent() {
 
   return (
     <div className="space-y-7 pb-12">
-      <header className="flex flex-col justify-between gap-5 border-b border-white/10 pb-7 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs uppercase tracking-[0.28em] text-emerald-300">Spatial and recurring signals</p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Blind Spots</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Explore where flagged moves cluster, how they vary by phase and severity, and which recurring patterns have evidence in your saved games.</p>
-        </div>
-        <div className="text-xs text-neutral-400"><span className="text-white">{data.meta.gamesEvaluated}</span> / {data.meta.gamesFetched} evaluated · weakness profile <span className="capitalize">{data.meta.confidence}</span> confidence</div>
-      </header>
+      <PageHeader eyebrow="Spatial and recurring signals" title="Blind Spots" description="Explore where flagged moves cluster, how they vary by phase and severity, and which recurring patterns have evidence in your saved games." aside={<div className="text-xs text-neutral-400"><span className="text-white">{data.meta.gamesEvaluated}</span> / {data.meta.gamesFetched} evaluated · weakness profile <span className="capitalize">{data.meta.confidence}</span> confidence</div>} />
 
       <BlindSpotsExplorer bias={data.bias} heatmap={data.heatmap} />
 
       <PatternProgress items={patternProgress} />
 
       <div className="grid gap-7 border-t border-white/10 pt-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <section>
+        <Card as="section" className="p-5">
           <SectionTitle eyebrow="Phase level signals" title="Unrecovered eval losses" detail="Repeated large evaluation losses grouped by game phase; these are not tactical motif detections." />
           {data.weaknessPatterns.length === 0 ? <Empty>No repeated weakness patterns have been persisted yet.</Empty> : <ol className="mt-4 divide-y divide-white/[0.07] border-t border-white/[0.07]">
             {data.weaknessPatterns.map((pattern) => {
@@ -47,17 +43,17 @@ async function PatternsPageContent() {
               {pattern.tags.length > 0 && <ul className="mt-3 flex flex-wrap gap-1.5">{pattern.tags.map((tag) => {
                 const tagHref = weaknessPatternTagHref(tag, pattern.occurrences);
                 return <li key={tag}>{tagHref
-                  ? <Link href={tagHref} className="rounded bg-white/5 px-2 py-1 text-[10px] text-neutral-400 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label={`Filter this pattern's games by ${tag}`}>{tag}</Link>
-                  : <span className="rounded bg-white/5 px-2 py-1 text-[10px] text-neutral-400">{tag}</span>}
+                  ? <Link href={tagHref} aria-label={`Filter this pattern's games by ${tag}`}><Pill>{tag}</Pill></Link>
+                  : <Pill>{tag}</Pill>}
                 </li>;
               })}</ul>}
               {gamesHref && <p className="mt-3"><Link href={gamesHref} className="text-[11px] text-neutral-400 hover:text-white">Review matching games and moves</Link></p>}
               <p className="mt-3 text-[10px] text-neutral-600">Seen {new Date(pattern.firstSeenAt).toLocaleDateString()} – {new Date(pattern.lastSeenAt).toLocaleDateString()}</p>
             </li>;})}
           </ol>}
-        </section>
+        </Card>
 
-        <section className="border-t border-white/10 pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+        <Card as="section" className="p-5">
           <SectionTitle eyebrow="Spatial tendencies" title="Board bias" detail="Square-level move and flag records aggregated by rank, file, and diagonal." />
           {data.bias.meetsThreshold ? <div className="mt-5 border-t border-white/[0.07] pt-4">
             <p className="text-sm text-neutral-200">Computed from {data.bias.sampleSize} flagged moves</p>
@@ -76,7 +72,7 @@ async function PatternsPageContent() {
             </div>
           </div> : <Empty>{`Not enough flagged moves yet: sample ${data.bias.sampleSize} of 20 required. Sync and evaluate more games to build a stable board-bias profile.`}</Empty>}
           <Link href="/dashboard/games" className="mt-5 inline-flex text-xs text-emerald-300 hover:text-emerald-200">Explore the game archive <span aria-hidden="true" className="ml-2">→</span></Link>
-        </section>
+        </Card>
       </div>
     </div>
   );
@@ -87,9 +83,9 @@ function SectionTitle({ eyebrow, title, detail }: { eyebrow: string; title: stri
 }
 
 function Empty({ children }: { children: string }) {
-  return <p className="mt-5 rounded-lg border border-dashed border-white/10 px-4 py-5 text-xs leading-5 text-neutral-500">{children}</p>;
+  return <Card variant="dashed" className="mt-5 text-xs leading-5 text-neutral-500">{children}</Card>;
 }
 
 function EmptyState() {
-  return <section className="rounded-xl border border-dashed border-white/15 px-6 py-12 text-center"><p className="text-lg">Session unavailable</p><p className="mt-2 text-sm text-neutral-500">Sign in again to view persisted pattern data.</p></section>;
+  return <Card variant="dashed" className="px-6 py-12 text-center"><p className="text-lg">Session unavailable</p><p className="mt-2 text-sm text-neutral-500">Sign in again to view persisted pattern data.</p></Card>;
 }

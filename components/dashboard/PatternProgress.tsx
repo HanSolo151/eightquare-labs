@@ -1,6 +1,7 @@
-import Link from "next/link";
 import type { PatternProgressDelta } from "@/lib/dashboard/getSignatureSignals";
 import ClaimCard from "@/components/dashboard/ClaimCard";
+import Card from "@/components/ui/Card";
+import Button from "@/components/ui/Button";
 
 const TREND_STYLE = {
   improving: "text-emerald-200",
@@ -57,19 +58,19 @@ function PhaseEvidence({ item, featured = false }: { item: PatternProgressDelta;
 
     {worst.length > 0 && <ul className="mt-4 divide-y divide-white/[0.07] border-y border-white/[0.07]">
       {worst.map((entry) => <li key={`${entry.gameId}:${entry.ply}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-        <Link href={replayHref(entry)} className="inline-flex shrink-0 items-center rounded-md border border-white/15 px-2.5 py-1.5 text-[11px] text-neutral-200 hover:border-emerald-300/35 hover:text-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300">Replay</Link>
+        <Button href={replayHref(entry)} className="shrink-0">Replay</Button>
         <span className="min-w-0 flex-1 text-xs text-neutral-300">Move {Math.floor(entry.ply / 2) + 1} vs <span className="text-white">{entry.opponentUsername}</span></span>
         <span className="text-xs tabular-nums text-amber-100">Lost {lossInPawns(entry.cpLoss)}</span>
       </li>)}
     </ul>}
 
     <div className="mt-4 flex flex-wrap gap-2">
-      <Link href={evidenceHref(item)} className="inline-flex items-center rounded-lg border border-white/15 bg-white/[0.03] px-3.5 py-2.5 text-xs text-neutral-200 transition hover:border-white/30 hover:bg-white/[0.07] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+      <Button href={evidenceHref(item)} size="md" variant="secondary">
         See all {item.beforeCount} moments <span aria-hidden="true" className="ml-2">→</span>
-      </Link>
-      {worstPosition && <Link href={drillHref(worstPosition)} className="inline-flex items-center rounded-lg border border-emerald-300/25 bg-emerald-300/10 px-3.5 py-2.5 text-xs font-medium text-emerald-100 transition hover:bg-emerald-300/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300">
+      </Button>
+      {worstPosition && <Button href={drillHref(worstPosition)} size="md" variant="primary">
         Drill this {item.phase} <span aria-hidden="true" className="ml-2">→</span>
-      </Link>}
+      </Button>}
     </div>
   </div>;
 }
@@ -78,14 +79,14 @@ export default function PatternProgress({ items }: { items: PatternProgressDelta
   const ranked = [...items].sort((a, b) => b.beforeAvgCp - a.beforeAvgCp);
   const [featured, ...secondary] = ranked;
 
-  return <section className="border-y border-white/10 py-5">
+  return <Card className="p-5 sm:p-6">
     <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">After spar practice</p>
     <h2 className="mt-2 text-lg font-medium">Pattern progress</h2>
     <p className="mt-1 text-xs leading-5 text-neutral-500">Review the games behind your biggest recurring mistakes, then practice from the exact position.</p>
     {featured ? <div className="mt-5">
-      <article className="border-l border-amber-200/30 pl-4">
+      <Card as="article" className="border-l-2 border-l-amber-300/40">
         <PhaseEvidence item={featured} featured />
-      </article>
+      </Card>
       {secondary.length > 0 && <div className="mt-3 divide-y divide-white/10 border-t border-white/10">
         {secondary.map((item) => <details key={item.patternId} className="group py-3">
           <summary className="flex cursor-pointer list-none items-center gap-3 py-1 text-sm text-neutral-300 outline-none marker:hidden hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-300/50 [&::-webkit-details-marker]:hidden">
@@ -96,13 +97,13 @@ export default function PatternProgress({ items }: { items: PatternProgressDelta
           <div className="px-5 pb-3 pt-4"><PhaseEvidence item={item} /></div>
         </details>)}
       </div>}
-    </div> : <div className="mt-5 flex flex-col items-center justify-center rounded-lg border border-white/10 bg-white/[0.015] px-5 py-10 text-center">
+    </div> : <Card variant="dashed" className="mt-5 flex flex-col items-center justify-center px-5 py-10 text-center">
       <p className="text-sm font-medium text-white">Your map is taking shape.</p>
       <p className="mt-2 max-w-md text-xs leading-5 text-neutral-400">Once evaluated games reveal a recurring flagged position, we’ll bring the exact replay here so you can review and practice it.</p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
-        <Link href="/dashboard/games" className="rounded-lg border border-white/15 px-3.5 py-2.5 text-xs text-neutral-200 hover:bg-white/[0.06]">Review games →</Link>
-        <Link href="/dashboard/signature#game-sync" className="rounded-lg border border-emerald-300/25 bg-emerald-300/10 px-3.5 py-2.5 text-xs text-emerald-100 hover:bg-emerald-300/15">Sync more games →</Link>
+        <Button href="/dashboard/games">Review games →</Button>
+        <Button href="/dashboard/signature#game-sync" variant="primary">Sync more games →</Button>
       </div>
-    </div>}
-  </section>;
+    </Card>}
+  </Card>;
 }

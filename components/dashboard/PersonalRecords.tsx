@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { PersonalRecords as PersonalRecordsData } from "@/lib/dashboard/getSignatureSignals";
+import Card from "@/components/ui/Card";
 
 function formatDate(iso: string | null): string | null {
   if (!iso) return null;
@@ -16,14 +17,15 @@ export default function PersonalRecords({ records }: { records: PersonalRecordsD
   if (!biggestComeback && !longestWin && !bestWinVsHigherRated) return null;
 
   return (
-    <section className="border-y border-white/10 py-5">
+    <Card className="space-y-1 p-5">
       <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Personal records</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {biggestComeback && (
           <Link
             href={`/dashboard/games/${biggestComeback.gameId}?ply=${biggestComeback.ply}`}
-            className="rounded-lg border border-white/10 bg-white/5 p-4 hover:border-emerald-300/30"
+            className="block rounded-lg transition hover:border-emerald-300/30 hover:bg-white/[0.06]"
           >
+            <Card as="article" className="h-full">
             <p className="text-xs text-neutral-400">Biggest recorded comeback</p>
             <p className="mt-1 text-sm text-neutral-200">
               {biggestComeback.forcedMateAgainstPlayerIn !== null
@@ -34,13 +36,15 @@ export default function PersonalRecords({ records }: { records: PersonalRecordsD
             {formatDate(biggestComeback.playedAt) && (
               <p className="mt-1 text-[11px] text-neutral-500">{formatDate(biggestComeback.playedAt)}</p>
             )}
+            </Card>
           </Link>
         )}
         {longestWin && (
           <Link
             href={`/dashboard/games/${longestWin.gameId}`}
-            className="rounded-lg border border-white/10 bg-white/5 p-4 hover:border-emerald-300/30"
+            className="block rounded-lg transition hover:border-emerald-300/30 hover:bg-white/[0.06]"
           >
+            <Card as="article" className="h-full">
             <p className="text-xs text-neutral-400">Longest win</p>
             <p className="mt-1 text-sm text-neutral-200">
               {Math.ceil(longestWin.plyCount / 2)} moves vs {longestWin.opponentUsername}
@@ -48,13 +52,15 @@ export default function PersonalRecords({ records }: { records: PersonalRecordsD
             {formatDate(longestWin.playedAt) && (
               <p className="mt-1 text-[11px] text-neutral-500">{formatDate(longestWin.playedAt)}</p>
             )}
+            </Card>
           </Link>
         )}
         {bestWinVsHigherRated && (
           <Link
             href={`/dashboard/games/${bestWinVsHigherRated.gameId}`}
-            className="rounded-lg border border-white/10 bg-white/5 p-4 hover:border-emerald-300/30"
+            className="block rounded-lg transition hover:border-emerald-300/30 hover:bg-white/[0.06]"
           >
+            <Card as="article" className="h-full">
             <p className="text-xs text-neutral-400">Best win vs. higher rated</p>
             <p className="mt-1 text-sm text-neutral-200">
               Beat {bestWinVsHigherRated.opponentUsername} ({bestWinVsHigherRated.opponentRating})
@@ -63,6 +69,7 @@ export default function PersonalRecords({ records }: { records: PersonalRecordsD
             {formatDate(bestWinVsHigherRated.playedAt) && (
               <p className="mt-1 text-[11px] text-neutral-500">{formatDate(bestWinVsHigherRated.playedAt)}</p>
             )}
+            </Card>
           </Link>
         )}
       </div>
@@ -71,6 +78,6 @@ export default function PersonalRecords({ records }: { records: PersonalRecordsD
           Comeback estimate uses saved Stockfish evaluations at depth 10 or higher; it is an engine estimate, not a measured material count.
         </p>
       )}
-    </section>
+    </Card>
   );
 }
