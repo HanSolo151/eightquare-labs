@@ -16,6 +16,8 @@ The application is intentionally hybrid:
 - Sign users in through Lichess OAuth and securely persist encrypted OAuth tokens.
 - Synchronize up to 500 recent Lichess games into a per-user PostgreSQL archive.
 - Review recent rapid games directly from Lichess and evaluate missing games in the browser.
+- Load a public Chess.com rapid-game archive by username and run the same browser-side review pipeline.
+- Combine same-name Lichess and Chess.com rapid archives in one review window, with source filters for All, Lichess, and Chess.com.
 - Store completed evaluations, flagged moves, player-profile aggregates, and board-square bias data.
 - Surface a dashboard with a game archive, signature/dossier, openings, patterns, rivalries, Daily Puzzle, wins analysis, and Ghost Replay.
 - Let a player replay a critical moment, compare their move with Stockfish and Maia, then drill the position through an interactive spar session.
@@ -67,6 +69,14 @@ The durable archive is optimized for account-owned features. A sync writes `Game
 5. **Flag critical moves.** `lib/flags/flagEngine.ts` combines centipawn loss, timing deviations, causality, recurrence, and cascade rules. Examples include collapses, repeated patterns, tilt cascades, and time paradoxes.
 6. **Persist and aggregate.** `POST /api/eval/push` validates ownership and stores evaluations, flags, profile aggregates, weakness patterns, and square bias transactionally.
 7. **Turn findings into practice.** Dashboard pages choose unresolved positions for Ghost Replay, Daily Puzzle, opening drills, and spar sessions.
+
+### Chess.com import
+
+The live review screen supports a **Chess.com** source in addition to Lichess. Enter a Chess.com username and EightSquare reads the public monthly archive endpoints, newest games first, filters to standard chess rapid games, parses the PGN, and converts it into the same internal `ParsedGame` shape used by the Stockfish/Maia review pipeline.
+
+Selecting **Both** fetches the same username from both public services, merges games chronologically, and adds an in-window source filter so Lichess and Chess.com games can be compared without changing screens.
+
+This is intentionally a public-profile import, not a Chess.com OAuth connection. Chess.com’s published API is read-only, so imported Chess.com games are evaluated in the current browser and cached locally. The current durable sync, account ownership, dashboard archive, and cross-device evaluation persistence remain Lichess-only. The UI displays that limitation as a warning rather than silently claiming the games were saved.
 
 ### Important interpretation limits
 

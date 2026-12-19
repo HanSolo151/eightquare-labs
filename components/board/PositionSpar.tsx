@@ -416,10 +416,10 @@ export default function PositionSpar({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="w-full">
             <p className="text-sm text-neutral-200">Play this position</p>
-            <p className="mt-1 text-xs text-neutral-500">Choose rating-conditioned Maia or mimic this opponent's opening history, then continue as rating-conditioned Maia.</p>
+            <p className="mt-1 text-xs text-neutral-500">Choose rating-conditioned Maia or mimic the opponent opening history, then continue as rating-conditioned Maia.</p>
             {maiaWarmState === "warming" && <p className="mt-2 text-[10px] text-neutral-500" aria-live="polite">Warming Maia’s local model in the background…</p>}
             {maiaWarmState === "unavailable" && <p className="mt-2 text-[10px] text-amber-200/80">Maia could not prewarm; it will initialize when you start the spar.</p>}
-            {canMimic && <p className="mt-2 text-[10px] text-neutral-500" aria-live="polite">{mimicWarmState === "warming" ? `Preparing ${opponentUsername}’s opening history in the background…` : mimicWarmState === "ready" ? `${opponentUsername}’s opening history is ready.` : mimicWarmState === "partial" ? "Opening history is unavailable; rating-conditioned Maia will be used." : "Opponent opening history will be loaded in the background."}</p>}
+            {canMimic && <p className="mt-2 text-[10px] text-neutral-500" aria-live="polite">{mimicWarmState === "warming" ? `Preparing opening history for ${opponentUsername} in the background…` : mimicWarmState === "ready" ? `Opening history for ${opponentUsername} is ready.` : mimicWarmState === "partial" ? "Opening history is unavailable; rating-conditioned Maia will be used." : "Opponent opening history will be loaded in the background."}</p>}
             <fieldset className="mt-4">
               <legend className="mb-2 text-[10px] uppercase tracking-widest text-neutral-500">Spar style</legend>
               <div className="grid gap-2 sm:grid-cols-2">

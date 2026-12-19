@@ -5,7 +5,7 @@ import { Chess } from "chess.js";
 import type { Key } from "chessground/types";
 import ChessgroundBoard from "./ChessgroundBoard";
 import PositionSpar from "./PositionSpar";
-import UsernameForm from "./UsernameForm";
+import UsernameForm, { type GameProvider } from "./UsernameForm";
 import VerdictCard from "./VerdictCard";
 import { dismissalId, isDismissed, loadDismissed, saveDismissed } from "@/lib/dismissals";
 import { isMaiaWorkerStopped, useMaiaWorker } from "@/lib/maia/useMaiaWorker";
@@ -123,6 +123,8 @@ export default function GamePanel({
   authenticatedUserId?: string | null;
 }) {
   const [username, setUsername] = useState<string | null>(null);
+  const [provider, setProvider] = useState<GameProvider>("lichess");
+  const [gameSourceFilter, setGameSourceFilter] = useState<"all" | "lichess" | "chesscom">("all");
   const [data, setData] = useState<GameData | null>(null);
   const [gameIdx, setGameIdx] = useState(0);
   const [ply, setPly] = useState(0);
@@ -272,21 +274,25 @@ export default function GamePanel({
   useEffect(() => {
     const last = authenticatedUsername ?? loadLastUsername();
     startTransition(() => {
-      if (last) setUsername(last);
+      if (last) {
+        setProvider("lichess");
+        setUsername(last);
+      }
       setInitialUsernameChecked(true);
     });
   }, [authenticatedUsername]);
 
   useEffect(() => {
     if (!username) return;
+    const cacheKey = `${provider}:${username}`;
     
     startTransition(() => {
-      setDismissed(loadDismissed(username));
-      setAttemptCount(loadAttempts(username).length);
+      setDismissed(loadDismissed(cacheKey));
+      setAttemptCount(loadAttempts(cacheKey).length);
     });
-    saveLastUsername(username);
+    if (provider === "lichess") saveLastUsername(username);
 
-    const cached = loadCachedGameData(username);
+    const cached = loadCachedGameData(cacheKey);
     if (cached && isGameData(cached) && Number.isFinite(cached.fetchedAt)) {
       const normalizedCache = normalizeGameData(cached);
       // Serve the cache immediately, no network call, no loading spinner —
@@ -309,7 +315,7 @@ export default function GamePanel({
     // back to the original live-fetch path from Step 5.
     fetchLive(username);
 
-  }, [username]);
+  }, [username, provider]);
 
   function fetchLive(forUsername: string, showLoading = true) {
     const requestId = ++fetchRequestIdRef.current;
@@ -320,7 +326,7 @@ export default function GamePanel({
     void (async () => {
       try {
         const response = await fetch(
-          `/api/games?username=${encodeURIComponent(forUsername)}`
+          `/api/games?username=${encodeURIComponent(forUsername)}&provider=${provider}`
         );
         const payload: unknown = await response.json();
         if (!response.ok) {
@@ -337,7 +343,7 @@ export default function GamePanel({
 
         const normalizedData = normalizeGameData(payload);
         setData(normalizedData);
-        saveCachedGameData(forUsername, normalizedData);
+        saveCachedGameData(`${provider}:${forUsername}`, normalizedData);
         const fetchedAt = Date.now();
         setDataFetchedAt(fetchedAt);
         setGameIdx(0);
@@ -379,6 +385,12 @@ export default function GamePanel({
 
 
   const game = data?.games[gameIdx];
+  const visibleGameEntries = useMemo(() => {
+    if (!data) return [] as Array<{ game: ParsedGame; index: number }>;
+    return data.games.map((candidate, index) => ({ game: candidate, index })).filter(({ game: candidate }) =>
+      gameSourceFilter === "all" || (candidate.source ?? "lichess") === gameSourceFilter
+    );
+  }, [data, gameSourceFilter]);
 
   const fen = useMemo(() => {
     if (!game) return undefined;
@@ -406,6 +418,7 @@ export default function GamePanel({
   // Load matchup eligibility signals and the opponent opening tree. Later positions use Base Maia.
   const { features: opponentFeatures, load: loadOpponentFeatures } = useOpponentFeatures(authenticatedUserId);
   useEffect(() => {
+    if (provider !== "lichess") return;
     const opponentName = game?.opponentUsername;
     if (!authenticatedUserId || !opponentName || opponentName.toLowerCase() === "anonymous") return;
     let cancelled = false;
@@ -423,9 +436,10 @@ export default function GamePanel({
         if (!cancelled) console.info("Effective opponent rating unavailable; mimic stays data-gated:", error);
       });
     return () => { cancelled = true; };
-  }, [authenticatedUserId, game?.opponentUsername]);
+  }, [provider, authenticatedUserId, game?.opponentUsername]);
 
   useEffect(() => {
+    if (provider !== "lichess") return;
     const opponentName = game?.opponentUsername;
     if (!opponentName || opponentName.toLowerCase() === "anonymous") return;
     let cancelled = false;
@@ -454,7 +468,7 @@ export default function GamePanel({
     return () => {
       cancelled = true;
     };
-  }, [game?.opponentUsername, loadOpponentFeatures]);
+  }, [provider, game?.opponentUsername, loadOpponentFeatures]);
 
   const persistedFlagsRef = useRef<FlaggedMove[]>([]);
   useEffect(() => {
@@ -561,7 +575,7 @@ export default function GamePanel({
             evaluatedGame.playerColor
           );
           flagged.push(...gameFlags);
-          if (sameUser(username, authenticatedUsername)) {
+          if (provider === "lichess" && sameUser(username, authenticatedUsername)) {
             evalPushes.push({
               gameId: evaluatedGame.id,
               gameEval,
@@ -609,7 +623,7 @@ export default function GamePanel({
         setData((current) => {
           if (!current || current.games !== games) return current;
           const updated = { ...current, flagged };
-          saveCachedGameData(username, updated);
+          saveCachedGameData(`${provider}:${username}`, updated);
           return updated;
         });
         if (evalPushes.length > 0) {
@@ -638,7 +652,7 @@ export default function GamePanel({
     return () => {
       cancelled = true;
     };
-  }, [username, data?.games, data?.evaluatedGameIds, authenticatedUsername]);
+  }, [username, provider, data?.games, data?.evaluatedGameIds, authenticatedUsername]);
 
   async function pushCompletedEvaluations(profile: PlayerProfile, entries: EvalPushPayload[]) {
     let saved = 0;
@@ -704,7 +718,7 @@ export default function GamePanel({
     const next = new Set(dismissed);
     next.add(id);
     setDismissed(next);
-    saveDismissed(username, next);
+    saveDismissed(`${provider}:${username}`, next);
   }
 
   function opponentLabelFor(flag: FlaggedMove): string | undefined {
@@ -879,7 +893,7 @@ export default function GamePanel({
     const { flag, firstSan, firstTimeSec } = attemptRef.current;
     if (!attemptLoggedRef.current && username && flag) {
        attemptLoggedRef.current = true;
-       appendAttempt(username, {
+       appendAttempt(`${provider}:${username}`, {
          gameId: flag.gameId,
          ply: flag.ply,
          flagSan: flag.san,
@@ -889,7 +903,7 @@ export default function GamePanel({
          outcome,
          loggedAt: Date.now(),
        });
-       setAttemptCount(loadAttempts(username).length);
+       setAttemptCount(loadAttempts(`${provider}:${username}`).length);
      }
 
 
@@ -943,7 +957,7 @@ export default function GamePanel({
 
   
   if (!initialUsernameChecked) return null; // avoid a flash of the form before we've checked localStorage
-  if (!username) return <UsernameForm onSubmit={setUsername} />;
+  if (!username) return <UsernameForm onSubmit={({ username: nextUsername, provider: nextProvider }) => { setGameSourceFilter("all"); setProvider(nextProvider); setUsername(nextUsername); }} />;
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center gap-4 text-sm text-neutral-500">
@@ -980,7 +994,7 @@ export default function GamePanel({
          <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500">
           {dataFetchedAt && (
             <span>
-              {username} · last updated{" "}
+              {username} · {provider === "chesscom" ? "Chess.com" : provider === "combined" ? "Lichess + Chess.com" : "Lichess"} · last updated{" "}
               {Math.max(0, Math.round((Date.now() - dataFetchedAt) / 60000))}m ago
               {dataFetchedAt && isStale({ ...data, fetchedAt: dataFetchedAt })
                 ? " (stale)"
@@ -1004,6 +1018,12 @@ export default function GamePanel({
             </span>
           )}
         </div>
+        {provider === "combined" && <div className="mb-2 flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Game source filter">
+          {(["all", "lichess", "chesscom"] as const).map((source) => {
+            const count = source === "all" ? data.games.length : data.games.filter((candidate) => (candidate.source ?? "lichess") === source).length;
+            return <button key={source} type="button" onClick={() => { setGameSourceFilter(source); const next = visibleGameEntries.find(({ game: candidate }) => (candidate.source ?? "lichess") === source); if (source === "all" || next) { setGameIdx(next?.index ?? visibleGameEntries[0]?.index ?? 0); setPly(0); exitReplay(); } }} aria-pressed={gameSourceFilter === source} className={`rounded border px-2.5 py-1.5 transition ${gameSourceFilter === source ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-100" : "border-white/10 text-neutral-500 hover:text-white"}`}>{source === "all" ? "All games" : source === "lichess" ? "Lichess" : "Chess.com"} <span className="ml-1 text-neutral-600">{count}</span></button>;
+          })}
+        </div>}
         <select
           value={gameIdx}
           onChange={(e) => {
@@ -1013,10 +1033,10 @@ export default function GamePanel({
           }}
           disabled={replay}
         >
-          {data.games.map((g, i) => (
+          {visibleGameEntries.map(({ game: g, index: i }) => (
             <option key={g.id} value={i}>
               {data.evaluatedGameIds.includes(g.id) ? "✓ " : ""}
-              {g.openingName} — vs {g.opponentUsername} ({g.result})
+              [{g.source === "chesscom" ? "Chess.com" : "Lichess"}] {g.openingName} — vs {g.opponentUsername} ({g.result})
             </option>
           ))}
         </select>
@@ -1101,9 +1121,9 @@ export default function GamePanel({
                 maiaRating={game.opponentRating}
                 humanRating={game.playerRating}
                 opponentUsername={game.opponentUsername}
-                opponentFeatures={sameUser(opponentFeatures?.username, game.opponentUsername) ? opponentFeatures : null}
-                effectiveRatingFires={effectiveRatingFiresByOpponent[game.opponentUsername.trim().toLowerCase()] ?? false}
-                openingTree={sameUser(opponentOpeningTree?.username, game.opponentUsername) ? opponentOpeningTree : null}
+                opponentFeatures={provider === "lichess" && sameUser(opponentFeatures?.username, game.opponentUsername) ? opponentFeatures : null}
+                effectiveRatingFires={provider === "lichess" ? effectiveRatingFiresByOpponent[game.opponentUsername.trim().toLowerCase()] ?? false : false}
+                openingTree={provider === "lichess" && sameUser(opponentOpeningTree?.username, game.opponentUsername) ? opponentOpeningTree : null}
                 prewarmMimic={false}
                 inferOverride={infer}
                 boardClassName="w-full overflow-hidden rounded-lg border border-white/10 bg-[#1b1a18] p-1"
