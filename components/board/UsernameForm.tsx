@@ -1,44 +1,47 @@
 "use client";
 
 import { useState } from "react";
-
-export type GameProvider = "lichess" | "chesscom" | "combined";
+import Button from "@/components/ui/Button";
+import { signIn } from "next-auth/react";
 
 export default function UsernameForm({
   onSubmit,
 }: {
-  onSubmit: (profile: { username: string; provider: GameProvider }) => void;
+  onSubmit: (username: string, chessUsername: string, providers: "lichess" | "chesscom" | "both") => void;
 }) {
   const [value, setValue] = useState("");
-  const [provider, setProvider] = useState<GameProvider>("lichess");
+  const [chessValue, setChessValue] = useState("");
+  const [provider, setProvider] = useState<"lichess" | "chesscom" | "both">("lichess");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = value.trim();
-    if (!trimmed) return;
-    onSubmit({ username: trimmed, provider });
+    const chessTrimmed = chessValue.trim();
+    if ((provider === "lichess" || provider === "both") && !trimmed) return;
+    if ((provider === "chesscom" || provider === "both") && !chessTrimmed) return;
+    onSubmit(trimmed, chessTrimmed, provider);
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-white/10 bg-black/30 p-4">
-      <fieldset>
-        <legend className="text-xs uppercase tracking-widest text-neutral-500">Game source</legend>
-        <div className="mt-2 flex gap-2">
-          {(["lichess", "chesscom", "combined"] as const).map((item) => <button key={item} type="button" onClick={() => setProvider(item)} aria-pressed={provider === item}
-            className={`rounded border px-3 py-1.5 text-xs transition ${provider === item ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-100" : "border-white/10 text-neutral-400 hover:text-white"}`}>
-            {item === "lichess" ? "Lichess" : item === "chesscom" ? "Chess.com" : "Both"}
-          </button>)}
-        </div>
-      </fieldset>
-      <label htmlFor="player-username" className="sr-only">{provider === "lichess" ? "Lichess" : provider === "chesscom" ? "Chess.com" : "Lichess and Chess.com"} username</label>
+    <form onSubmit={handleSubmit} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <div className="flex gap-2" role="group" aria-label="Chess platform">
+        <Button type="button" variant={provider === "lichess" ? "primary" : "ghost"} onClick={() => setProvider("lichess")}>Lichess</Button>
+        <Button type="button" variant={provider === "chesscom" ? "primary" : "ghost"} onClick={() => setProvider("chesscom")}>Chess.com</Button>
+        <Button type="button" variant={provider === "both" ? "primary" : "ghost"} onClick={() => setProvider("both")}>Both</Button>
+      </div>
+      <Button type="button" variant="ghost" onClick={() => signIn("lichess", { callbackUrl: "/" })}>Connect Lichess account</Button>
+      {(provider === "lichess" || provider === "both") && <><label htmlFor="lichess-username">Lichess username</label>
       <input
-        id="player-username"
+        id="lichess-username"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder={provider === "lichess" ? "Lichess username, e.g. brino" : provider === "chesscom" ? "Chess.com username, e.g. hikaru" : "Same username on both platforms"}
+        placeholder="e.g. brino"
         autoFocus
-      />
-      <div className="flex items-center justify-between gap-3"><p className="text-xs text-neutral-500">{provider === "lichess" ? "Loads recent public rapid games." : provider === "chesscom" ? "Imports public rapid archives for browser analysis." : "Merges both public rapid archives in one analysis window."}</p><button type="submit" disabled={!value.trim()}>Load games</button></div>
+      /></>}
+      {(provider === "chesscom" || provider === "both") && <><label htmlFor="chesscom-username">Chess.com username</label><input id="chesscom-username" value={chessValue} onChange={(e) => setChessValue(e.target.value)} placeholder="e.g. Hikaru" /></>}
+      <Button type="submit" variant="primary" size="md" disabled={(provider === "lichess" && !value.trim()) || (provider === "chesscom" && !chessValue.trim()) || (provider === "both" && (!value.trim() || !chessValue.trim()))}>
+        Load games
+      </Button>
     </form>
   );
 }

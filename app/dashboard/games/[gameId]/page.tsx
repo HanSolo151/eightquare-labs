@@ -5,6 +5,8 @@ import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import GameReplay from "@/components/board/GameReplay";
+import PageHeader from "@/components/ui/PageHeader";
+import Card from "@/components/ui/Card";
 import { getEffectiveRatingSignal } from "@/lib/opponent/effectiveRating";
 import { getAmbientPaceSignal } from "@/lib/pace/getAmbientPaceSignal";
 import AmbientPaceSignal from "@/components/board/AmbientPaceSignal";
@@ -25,6 +27,43 @@ function readEvalPoints(value: unknown): EvalPoint[] {
       || !nullableNumber(point.mateBefore) || !nullableNumber(point.mateAfter) || typeof point.depth !== "number") return [];
     return [point as EvalPoint];
   });
+}
+
+function summarizeGame(moves: string[], flags: Array<{ ply: number; severity: string; gamePhase: string; cpLoss: number | null }>) {
+  if (moves.length === 0) return "No saved moves are available for this game yet.";
+  if (flags.length === 0) return `${moves.length} plies · no flagged moves recorded.`;
+
+  const severityRank: Record<string, number> = { low: 0, medium: 1, high: 2 };
+  const flagsByPly = new Map<number, (typeof flags)[number]>();
+  for (const flag of flags) {
+    const current = flagsByPly.get(flag.ply);
+    const rankDiff = (severityRank[flag.severity] ?? -1) - (severityRank[current?.severity ?? ""] ?? -1);
+    if (!current || rankDiff > 0 || (rankDiff === 0 && (flag.cpLoss ?? -1) > (current.cpLoss ?? -1))) {
+      flagsByPly.set(flag.ply, flag);
+    }
+  }
+
+  const uniqueFlags = [...flagsByPly.values()];
+  const phases = ["opening", "middlegame", "endgame"] as const;
+  const phaseCounts = phases.map((phase) => uniqueFlags.filter((flag) => flag.gamePhase === phase).length);
+  const highestPhaseCount = Math.max(...phaseCounts);
+  const leadingPhases = phases.filter((_, index) => phaseCounts[index] === highestPhaseCount);
+  const phaseSummary = highestPhaseCount === 0
+    ? null
+    : leadingPhases.length > 1 ? `split ${leadingPhases.join("/")}` : `mostly ${leadingPhases.join("")}`;
+  const highestSwing = uniqueFlags.reduce<(typeof uniqueFlags)[number] | null>((best, flag) =>
+    flag.cpLoss !== null && (!best || flag.cpLoss > (best.cpLoss ?? -1)) ? flag : best, null);
+  const lossSummary = highestSwing?.cpLoss !== null && highestSwing?.cpLoss !== undefined
+    ? `largest loss ${(highestSwing.cpLoss / 100).toFixed(1)} pawns on move ${Math.floor(highestSwing.ply / 2) + 1}`
+    : null;
+  const highSeverityCount = uniqueFlags.filter((flag) => flag.severity === "high").length;
+  const highlights = [
+    `${uniqueFlags.length} flagged moves${highSeverityCount ? ` (${highSeverityCount} high)` : ""}`,
+    phaseSummary,
+    lossSummary,
+  ].filter(Boolean);
+
+  return `${moves.length} plies · ${highlights.join(" · ")}.`;
 }
 
 type SavedGamePageProps = GamePageProps & { searchParams: Promise<{ ply?: string; spar?: string }> };
@@ -78,21 +117,21 @@ async function SavedGamePageContent({ params, searchParams }: SavedGamePageProps
     gamePhase: flag.gamePhase,
     patternDescription: flag.matchedWeaknessId ? patternDescriptionById.get(flag.matchedWeaknessId) ?? null : null,
   }));
+  const gameSummary = summarizeGame(moves, flags);
 
   return (
     <div className="space-y-6 pb-12">
       <Link href="/dashboard/games" className="inline-flex text-xs text-neutral-400 hover:text-white">← Back to games</Link>
-      <header className="border-b border-white/10 pb-6">
-        {paceSignal && <div className="mb-3"><AmbientPaceSignal signal={paceSignal} /></div>}
-        {game.flags.length > 0 && <Link href={`/dashboard/games/${encodeURIComponent(gameId)}/ghost`} className="mb-3 inline-flex text-xs text-amber-300 hover:text-amber-200">See the moment it went wrong →</Link>}
-        <p className="text-xs uppercase tracking-[0.25em] text-emerald-300">Saved game review</p>
-        <h1 className="mt-3 text-2xl font-semibold sm:text-3xl">vs {game.opponentUsername}</h1>
-        <p className="mt-2 text-sm text-neutral-400">
-          {game.openingName ?? "Opening unavailable"}{game.openingEco ? ` · ${game.openingEco}` : ""}
-          {game.lichessCreatedAt && <> · <time dateTime={game.lichessCreatedAt.toISOString()} suppressHydrationWarning>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(game.lichessCreatedAt)}</time></>}
-          {` · ${game.playerColor} · ${game.result}`}
-        </p>
-      </header>
+      {paceSignal && <AmbientPaceSignal signal={paceSignal} />}
+      <PageHeader eyebrow="Saved game review" title={`vs ${game.opponentUsername}`} description={<>
+              {game.openingName ?? "Opening unavailable"}{game.openingEco ? ` · ${game.openingEco}` : ""}
+              {game.lichessCreatedAt && <> · <time dateTime={game.lichessCreatedAt.toISOString()} suppressHydrationWarning>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(game.lichessCreatedAt)}</time></>}
+              {` · ${game.playerColor} · ${game.result}`}
+              {game.flags.length > 0 && <Link className="ml-2 text-amber-300 hover:text-amber-200" href={`/dashboard/games/${encodeURIComponent(gameId)}/ghost`}>See the moment it went wrong →</Link>}
+      </>} aside={<Card aria-label="Game summary" className="max-w-md p-3">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-500">Game summary</p>
+            <p className="mt-1 text-xs leading-5 text-neutral-300">{gameSummary}</p>
+      </Card>} />
       <GameReplay
         key={`${gameId}:${initialPly}`}
         gameId={gameId}

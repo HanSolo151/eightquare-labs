@@ -1,12 +1,11 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { fetchGames } from "@/lib/lichess/fetchGames";
 import { parseGames } from "@/lib/lichess/parseGame";
-import { fetchChessComGames } from "@/lib/chesscom/fetchGames";
-import { parseChessComGames } from "@/lib/chesscom/parseGame";
 import { extractAllMoveFeatures, buildPlayerProfile } from "@/lib/features/extractFeatures";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { FlaggedMove } from "@/types";
+import { fetchChessComGames } from "@/lib/chesscom/fetchGames";
 
 // Step 5 (games consistency fix): this route stays a live Lichess fetch —
 // it's also the landing-page tool for logged-out visitors and for viewing
@@ -21,10 +20,6 @@ import type { FlaggedMove } from "@/types";
 // eval), overlay the persisted FlaggedMove rows and which games already
 // have a GameEval, instead of changing the fetch source itself.
 
-function sameUser(a: string | null | undefined, b: string | null | undefined): boolean {
-  return !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
-}
-
 function hasConfirmedLowTierDepth(points: unknown, ply: number): boolean {
   if (!Array.isArray(points)) return false;
   const point: unknown = points[ply];
@@ -36,21 +31,24 @@ function hasConfirmedLowTierDepth(points: unknown, ply: number): boolean {
 export async function GET(req: NextRequest) {
   await connection();
   const username = req.nextUrl.searchParams.get("username");
-  const requestedProvider = req.nextUrl.searchParams.get("provider");
-  const provider = requestedProvider === "chesscom" || requestedProvider === "combined" ? requestedProvider : "lichess";
-  if (!username) return NextResponse.json({ error: "username required" }, { status: 400 });
+  const provider = req.nextUrl.searchParams.get("provider") === "chesscom" ? "chesscom" : "lichess";
+  const chessUsername = req.nextUrl.searchParams.get("chessUsername");
+  const providers = req.nextUrl.searchParams.get("providers") === "both" ? "both" : provider;
+  if ((!username && providers !== "chesscom") || (providers === "both" && (!username || !chessUsername))) return NextResponse.json({ error: "username required for selected provider(s)" }, { status: 400 });
 
   try {
-    // Keep the shared response shape so the browser review pipeline can
-    // analyze public games from either provider without duplicate UI.
-    const games = provider === "chesscom"
-      ? parseChessComGames(await fetchChessComGames({ username, max: 50, timeClass: "rapid" }), username)
-      : provider === "combined"
-        ? [...parseGames(await fetchGames({ username, max: 50, rated: true, perfType: "rapid" }), username), ...parseChessComGames(await fetchChessComGames({ username, max: 50, timeClass: "rapid" }), username)]
-        : parseGames(await fetchGames({ username, max: 50, rated: true, perfType: "rapid" }), username);
-    games.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+    const lichessUsername = username ?? "";
+    // Fetch a wider recent sample so analysis has more than a few games to learn from.
+    const games = providers === "both"
+      ? (await Promise.all([
+          fetchGames({ username: lichessUsername, max: 50, rated: true, perfType: "rapid" }).then((raw) => parseGames(raw, lichessUsername)),
+          chessUsername ? fetchChessComGames(chessUsername, 50).then((result) => result.games) : Promise.resolve([]),
+        ])).flat().sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+      : provider === "chesscom"
+      ? (await fetchChessComGames(username || chessUsername || "", 50)).games
+      : parseGames(await fetchGames({ username: lichessUsername, max: 50, rated: true, perfType: "rapid" }), lichessUsername);
     const allFeatures = extractAllMoveFeatures(games);
-    const profile = buildPlayerProfile(username, games, allFeatures);
+    const profile = buildPlayerProfile(username || chessUsername || "", games, allFeatures);
 
     let flagged: FlaggedMove[] = [];
     let evaluatedGameIds: string[] = [];
@@ -60,7 +58,7 @@ export async function GET(req: NextRequest) {
       const session = await auth();
       const sessionUserId = (session?.user as { id?: string } | undefined)?.id;
 
-      if (provider === "lichess" && sessionUserId && sameUser(session?.user?.name, username) && games.length > 0) {
+      if (sessionUserId && games.length > 0) {
         const gameIds = games.map((g) => g.id);
 
         const [ownedGames, flagRows] = await Promise.all([
@@ -127,13 +125,6 @@ export async function GET(req: NextRequest) {
       flagged = [];
       evaluatedGameIds = [];
       warnings.length = 0;
-    }
-
-    if (provider === "chesscom") {
-      warnings.push("Chess.com public games are analyzed in this browser. Account sync and cross-device saving are currently available for Lichess only.");
-    }
-    if (provider === "combined") {
-      warnings.push("Combined view merges public rapid games from Lichess and Chess.com. Only Lichess games can currently sync to your account archive.");
     }
 
     // Stockfish evaluation and move flagging for anything not already

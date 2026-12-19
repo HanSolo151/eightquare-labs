@@ -1,6 +1,5 @@
 export interface ParsedGame {
   id: string;
-  source?: "lichess" | "chesscom";
   playerColor: "white" | "black";
   opponentUsername: string;
   opponentRating: number | null;

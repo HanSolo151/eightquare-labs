@@ -3,6 +3,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { LeftRail } from "@/components/dashboard/LeftRail";
+import PageTransition from "@/components/dashboard/PageTransition";
 
 export default function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
   return (
@@ -31,7 +32,7 @@ async function AuthenticatedDashboard({ children }: { children: ReactNode }) {
           <p className="truncate text-neutral-500">{session.user.name}</p>
         </div>
       </header>
-      <main>{children}</main>
+      <main><PageTransition scope="section">{children}</PageTransition></main>
     </>
   );
 }
@@ -40,7 +41,7 @@ function DashboardLoading() {
   return (
     <div aria-busy="true" className="space-y-8">
       <header className="space-y-5">
-        <div className="h-4 w-40 animate-pulse rounded bg-neutral-800" />
+        <div className="h-4 w-40 animate-pulse rounded-lg bg-neutral-800" />
         <div className="h-11 animate-pulse border-b border-neutral-800" />
       </header>
       <main className="text-sm text-neutral-500">Loading dashboard…</main>

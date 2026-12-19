@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SubTabs } from "@/components/dashboard/SubTabs";
+import PageTransition from "@/components/dashboard/PageTransition";
 
 const practiceTabs = [
   { href: "/dashboard/practice", label: "Practice" },
@@ -11,6 +12,6 @@ const practiceTabs = [
 export default function PracticeLayout({ children }: { children: ReactNode }) {
   return <>
     <SubTabs items={practiceTabs} ariaLabel="Practice sections" />
-    {children}
+    <PageTransition>{children}</PageTransition>
   </>;
 }

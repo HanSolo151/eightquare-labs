@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { fetchGames, LichessFetchError } from "@/lib/lichess/fetchGames";
 import { parseGames } from "@/lib/lichess/parseGame";
 import { isVanityEvaluationEligible } from "@/lib/matching/vanityEligibility";
+import { fetchChessComGames } from "@/lib/chesscom/fetchGames";
 
 export type SyncResult =
   | {
@@ -58,7 +59,7 @@ export async function runSync(
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return { ok: false, error: "user not found" };
 
-    if (!opts.force && user.lastSyncedAt) {
+    if (!opts.force && user.lastSyncedAt && (user.historyProviders === "lichess" || user.chessComBackfillComplete)) {
       const msSinceLastSync = Date.now() - user.lastSyncedAt.getTime();
       if (msSinceLastSync < MIN_SYNC_INTERVAL_MS) {
         const totalGames = await prisma.game.count({ where: { userId: user.id } });
@@ -68,7 +69,7 @@ export async function runSync(
           totalGames,
           lastSyncedAt: user.lastSyncedAt,
           lastGameCreatedAt: user.lastGameCreatedAt,
-          historyBackfillComplete: user.historyBackfillComplete,
+          historyBackfillComplete: user.historyBackfillComplete && (user.historyProviders === "lichess" || user.chessComBackfillComplete),
           skipped: true,
         };
       }
@@ -81,11 +82,11 @@ export async function runSync(
 
     // Catch up on new games first. Historical imports are limited to one
     // 100-game batch per request so the UI can show progress between batches.
-    if (since !== undefined && !opts.skipIncremental) {
+    if (user.historyProviders !== "chesscom" && user.lichessId && since !== undefined && !opts.skipIncremental) {
       raw.push(...await fetchGamePages({ username: user.username, maxGames: null, since }));
     }
 
-    if (!backfillComplete) {
+    if (user.historyProviders !== "chesscom" && user.lichessId && !backfillComplete) {
       const oldestStoredGame = existingGameCount > 0 ? await prisma.game.findFirst({
         where: { userId: user.id, lichessCreatedAt: { not: null } },
         orderBy: { lichessCreatedAt: "asc" },
@@ -108,6 +109,7 @@ export async function runSync(
         const inserted = await tx.game.createMany({
           data: games.map((game) => ({
             lichessGameId: game.id,
+            source: "lichess",
             userId: user.id,
             playerColor: game.playerColor,
             opponentUsername: game.opponentUsername,
@@ -144,6 +146,38 @@ export async function runSync(
       });
     }
 
+    let chessSynced = 0;
+    let chessBackfillComplete = user.chessComBackfillComplete;
+    if (user.historyProviders !== "lichess" && user.chessComUsername) {
+      const chessBatch = await fetchChessComGames(user.chessComUsername, HISTORY_BACKFILL_BATCH_SIZE, user.chessComBackfillCursor ?? undefined);
+      const chessGames = chessBatch.games;
+      const inserted = await prisma.game.createMany({
+        data: chessGames.map((game) => ({
+          lichessGameId: `chesscom:${game.id}`,
+          source: "chesscom",
+          userId: user.id,
+          playerColor: game.playerColor,
+          opponentUsername: game.opponentUsername,
+          opponentRating: game.opponentRating,
+          playerRating: game.playerRating,
+          moves: game.moves,
+          clocks: game.clocks ?? undefined,
+          clockInitialSec: game.clockInitialSec ?? null,
+          clockIncrementSec: game.clockIncrementSec ?? null,
+          openingName: game.openingName,
+          openingEco: game.openingEco,
+          result: game.result,
+          rated: game.rated,
+          speed: game.speed,
+          lichessCreatedAt: game.createdAt ? new Date(game.createdAt) : null,
+        })),
+        skipDuplicates: true,
+      });
+      chessSynced = inserted.count;
+      chessBackfillComplete = chessBatch.nextCursor === null;
+      await prisma.user.update({ where: { id: user.id }, data: { chessComLastSyncedAt: new Date(), chessComBackfillComplete: chessBackfillComplete, chessComBackfillCursor: chessBatch.nextCursor } });
+    }
+
     const newestTimestamp = games.reduce(
       (newest, game) => (game.createdAt && game.createdAt > newest ? game.createdAt : newest),
       since ?? 0
@@ -168,11 +202,11 @@ export async function runSync(
 
     return {
       ok: true,
-      synced: insertedCount,
+      synced: insertedCount + chessSynced,
       totalGames,
       lastSyncedAt,
       lastGameCreatedAt: updatedUser.lastGameCreatedAt,
-      historyBackfillComplete: backfillComplete,
+      historyBackfillComplete: (user.historyProviders === "chesscom" || backfillComplete) && (user.historyProviders === "lichess" || chessBackfillComplete),
       skipped: false,
     };
   } catch (err) {

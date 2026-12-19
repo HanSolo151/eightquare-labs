@@ -61,7 +61,6 @@ export function parseGame(raw: unknown, forUsername: string): ParsedGame | null 
 
   return {
     id: raw.id,
-    source: "lichess",
     playerColor,
     opponentUsername: text(opponentUser.name) ?? "anonymous",
     opponentRating: rating(opponent.rating),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useCallback, useState } from "react";
 
 export interface MaiaInferenceResult {
   topMoveIndex: number;
@@ -37,6 +37,7 @@ function stoppedError(): Error {
 export function useMaiaWorker(enabled = true) {
   const workerRef = useRef<Worker | null>(null);
   const pendingRef = useRef<Map<string, PendingRequest>>(new Map());
+  const [workerGeneration, setWorkerGeneration] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
@@ -85,7 +86,11 @@ export function useMaiaWorker(enabled = true) {
       pendingRequests.clear();
       for (const request of pending) request.reject(stoppedError());
     };
-  }, [enabled]);
+  }, [enabled, workerGeneration]);
+
+  const restart = useCallback(() => {
+    setWorkerGeneration((generation) => generation + 1);
+  }, []);
 
   const infer = useCallback(
     (
@@ -134,7 +139,7 @@ export function useMaiaWorker(enabled = true) {
     });
   }, []);
 
-  return { infer, matchPrototype };
+  return { infer, matchPrototype, restart };
 }
 
 
