@@ -11,6 +11,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
 import Card from "@/components/ui/Card";
+import HistoryPreferences from "@/components/dashboard/HistoryPreferences";
 
 interface HomeSummary {
   resolvedKeys: string[];
@@ -38,12 +39,16 @@ function labelForFlagType(flagType: string): string {
   return labels[flagType] ?? "Flagged evaluation loss";
 }
 
-export default function HomeScreen({ userId }: { userId: string }) {
+export default function HomeScreen({ userId, preview = false }: { userId: string; preview?: boolean }) {
   const [profile, setProfile] = useState<UserProfileCache | null>(null);
   const [summary, setSummary] = useState<HomeSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (preview) {
+      setSummary({ resolvedKeys: [], weeklyResolvedCount: 0, totalGames: 0, evaluatedGames: 0, recentGames: [] });
+      return;
+    }
     let active = true;
     const handleProfileRefresh = (event: Event) => {
       const detail = (event as CustomEvent<{ newGamesCount: number }>).detail;
@@ -69,7 +74,7 @@ export default function HomeScreen({ userId }: { userId: string }) {
       active = false;
       window.removeEventListener("eightsquare:profile-cache-refreshed", handleProfileRefresh);
     };
-  }, [userId]);
+  }, [preview, userId]);
 
   const unresolvedFlags = useMemo(() => {
     if (!profile || !summary) return [];
@@ -84,7 +89,9 @@ export default function HomeScreen({ userId }: { userId: string }) {
   const weekDone = Math.min(summary?.weeklyResolvedCount ?? 0, weekTotal);
 
   return <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="mx-auto max-w-4xl space-y-8 pb-12">
-    <PageHeader eyebrow="Home" title="One position to face" description="Your highest-priority unresolved moment, followed by practice progress and recent games." aside={profile && profile.pendingNewGamesCount > 0 ? <Pill role="status" variant="primary"><Link href="/dashboard/signature#game-sync">{profile.pendingNewGamesCount} new Lichess games available · review sync</Link></Pill> : undefined} />
+    <PageHeader eyebrow="Home" title="One position to face" description="Your highest-priority unresolved moment, followed by practice progress and recent games." aside={profile && profile.pendingNewGamesCount > 0 ? <Pill role="status" variant="primary"><Link href="/dashboard/signature#game-sync">{profile.pendingNewGamesCount} new games available · review sync</Link></Pill> : undefined} />
+
+    <HistoryPreferences preview={preview} />
 
     {lead ? <Card variant="muted" className="space-y-5 border-l-2 border-l-rose-400/70 p-5 sm:p-6">
       <div>

@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
+import { isDevAuthBypass } from "@/lib/auth/dev";
 import { redirect } from "next/navigation";
 import { LeftRail } from "@/components/dashboard/LeftRail";
 import PageTransition from "@/components/dashboard/PageTransition";
@@ -22,14 +23,14 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
 
 async function AuthenticatedDashboard({ children }: { children: ReactNode }) {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user && !isDevAuthBypass()) redirect("/login");
 
   return (
     <>
       <header>
         <div className="mb-6 flex items-center justify-between gap-3 border-b border-white/10 pb-3 text-xs">
           <Link href="/dashboard" className="font-semibold tracking-wide text-neutral-200 hover:text-white">EIGHTSQUARE</Link>
-          <p className="truncate text-neutral-500">{session.user.name}</p>
+          <p className="truncate text-neutral-500">{session?.user?.name ?? "Preview mode"}</p>
         </div>
       </header>
       <main><PageTransition scope="section">{children}</PageTransition></main>
