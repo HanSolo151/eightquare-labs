@@ -16,6 +16,7 @@ import ClaimCard from "@/components/dashboard/ClaimCard";
 import EarlyRead from "@/components/dashboard/EarlyRead";
 import NemesisSquare from "@/components/dashboard/NemesisSquare";
 import PersonalRecords from "@/components/dashboard/PersonalRecords";
+import HistoryPreferences from "@/components/dashboard/HistoryPreferences";
 
 export default function SignaturePage() {
   return <Suspense fallback={<DashboardPageFallback />}><SignaturePageContent /></Suspense>;
@@ -52,6 +53,7 @@ async function SignaturePageContent() {
       />} />
 
     <SyncPanel initialTotalGames={totalGames} />
+    <HistoryPreferences />
 
     <section aria-label="Signature vitals" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <ClaimCard stat={`${data.evaluatedGames}/${data.totalGames}`} claim="Games evaluated" context={`${data.unevaluatedGames.toLocaleString()} awaiting analysis`} />

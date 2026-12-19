@@ -16,24 +16,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // adapter, Auth.js can generate a fresh user.id on each sign-in.
       if (!account?.providerAccountId) return false;
 
+      const userData = {
+          username: user.name ?? account.providerAccountId,
+          accessToken: encryptOAuthToken(account?.access_token),
+          refreshToken: encryptOAuthToken(account?.refresh_token),
+          tokenExpiresAt: account?.expires_at ? new Date(account.expires_at * 1000) : null,
+        };
       await prisma.user.upsert({
         where: { lichessId: account.providerAccountId },
-        update: {
-          username: user.name ?? account.providerAccountId,
-          accessToken: encryptOAuthToken(account?.access_token),
-          refreshToken: encryptOAuthToken(account?.refresh_token),
-          tokenExpiresAt: account?.expires_at
-            ? new Date(account.expires_at * 1000)
-            : null,
-        },
+        update: userData,
         create: {
           lichessId: account.providerAccountId,
-          username: user.name ?? account.providerAccountId,
-          accessToken: encryptOAuthToken(account?.access_token),
-          refreshToken: encryptOAuthToken(account?.refresh_token),
-          tokenExpiresAt: account?.expires_at
-            ? new Date(account.expires_at * 1000)
-            : null,
+          ...userData,
         },
       });
 

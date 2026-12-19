@@ -17,8 +17,10 @@ datasource db {
 
 model User {
   id                String    @id @default(cuid())
-  lichessId         String    @unique // Lichess account id — stable, unlike username
+  lichessId         String?   @unique // Lichess account id — stable, unlike username
   username          String // Lichess username — display only, can change
+  chessComUsername  String?
+  historyProviders  String   @default("lichess")
   plan              String    @default("free")
   accessToken       String? // AES-GCM encrypted; derived key requires stable AUTH_SECRET
   refreshToken      String? // AES-GCM encrypted; derived key requires stable AUTH_SECRET
@@ -26,6 +28,9 @@ model User {
   lastSyncedAt      DateTime?
   lastGameCreatedAt DateTime? // watermark for incremental sync
   historyBackfillComplete Boolean @default(false)
+  chessComLastSyncedAt DateTime?
+  chessComBackfillComplete Boolean @default(false)
+  chessComBackfillCursor String?
   createdAt         DateTime  @default(now())
 
   games                  Game[]
@@ -42,6 +47,7 @@ model User {
 model Game {
   id            String @id @default(cuid()) // Internal database identity
   lichessGameId String // External game id; unique per account because games can be shared
+  source         String @default("lichess")
   userId        String
   user          User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 

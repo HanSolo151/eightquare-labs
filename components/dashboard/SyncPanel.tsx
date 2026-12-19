@@ -89,7 +89,7 @@ export function SyncPanel({ initialTotalGames }: SyncPanelProps) {
           disabledCursor="wait"
           className="shrink-0"
         >
-          {busy ? "Syncing…" : "Sync Lichess"}
+          {busy ? "Syncing…" : "Sync game history"}
         </Button>
       </div>
       {busy && <p className="text-[11px] text-neutral-500" role="status">Saving each batch as it arrives; you can keep using the page.</p>}

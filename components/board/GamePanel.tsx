@@ -126,6 +126,9 @@ export default function GamePanel({
   authenticatedUserId?: string | null;
 }) {
   const [username, setUsername] = useState<string | null>(null);
+  const [provider, setProvider] = useState<"lichess" | "chesscom">("lichess");
+  const [chessUsername, setChessUsername] = useState("");
+  const [providers, setProviders] = useState<"lichess" | "chesscom" | "both">("lichess");
   const [data, setData] = useState<GameData | null>(null);
   const [gameIdx, setGameIdx] = useState(0);
   const [ply, setPly] = useState(0);
@@ -273,12 +276,27 @@ export default function GamePanel({
 
   // --- Step 12: auto-load last-used username on mount, skipping the intake form ---
   useEffect(() => {
-    const last = authenticatedUsername ?? loadLastUsername();
-    startTransition(() => {
-      if (last) setUsername(last);
-      setInitialUsernameChecked(true);
-    });
-  }, [authenticatedUsername]);
+    let active = true;
+    void (async () => {
+      if (authenticatedUserId) {
+        try {
+          const response = await fetch("/api/account/preferences", { cache: "no-store" });
+          if (response.ok) {
+            const prefs = await response.json() as { username: string; chessComUsername: string | null; historyProviders: "lichess" | "chesscom" | "both" };
+            if (!active) return;
+            setChessUsername(prefs.chessComUsername ?? ""); setProviders(prefs.historyProviders);
+            setProvider(prefs.historyProviders === "chesscom" ? "chesscom" : "lichess");
+            const initial = prefs.historyProviders === "chesscom" ? prefs.chessComUsername : prefs.username;
+            startTransition(() => { if (initial) setUsername(initial); setInitialUsernameChecked(true); });
+            return;
+          }
+        } catch { /* show username form if preferences are unavailable */ }
+      }
+      const last = authenticatedUsername ?? loadLastUsername();
+      startTransition(() => { if (last) setUsername(last); setInitialUsernameChecked(true); });
+    })();
+    return () => { active = false; };
+  }, [authenticatedUsername, authenticatedUserId]);
 
   useEffect(() => {
     if (!username) return;
@@ -289,7 +307,8 @@ export default function GamePanel({
     });
     saveLastUsername(username);
 
-    const cached = loadCachedGameData(username);
+    const cacheProvider = `${providers}:${chessUsername}`;
+    const cached = loadCachedGameData(username, cacheProvider);
     if (cached && isGameData(cached) && Number.isFinite(cached.fetchedAt)) {
       const normalizedCache = normalizeGameData(cached);
       // Serve the cache immediately, no network call, no loading spinner —
@@ -312,7 +331,7 @@ export default function GamePanel({
     // back to the original live-fetch path from Step 5.
     fetchLive(username);
 
-  }, [username]);
+  }, [username, provider, providers, chessUsername]);
 
   function fetchLive(forUsername: string, showLoading = true) {
     const requestId = ++fetchRequestIdRef.current;
@@ -323,7 +342,7 @@ export default function GamePanel({
     void (async () => {
       try {
         const response = await fetch(
-          `/api/games?username=${encodeURIComponent(forUsername)}`
+          `/api/games?username=${encodeURIComponent(providers === "chesscom" ? "" : forUsername)}&provider=${provider}&chessUsername=${encodeURIComponent(chessUsername || (providers === "chesscom" ? forUsername : ""))}&providers=${providers}`
         );
         const payload: unknown = await response.json();
         if (!response.ok) {
@@ -340,7 +359,7 @@ export default function GamePanel({
 
         const normalizedData = normalizeGameData(payload);
         setData(normalizedData);
-        saveCachedGameData(forUsername, normalizedData);
+        saveCachedGameData(forUsername, normalizedData, `${providers}:${chessUsername}`);
         const fetchedAt = Date.now();
         setDataFetchedAt(fetchedAt);
         setGameIdx(0);
@@ -612,7 +631,7 @@ export default function GamePanel({
         setData((current) => {
           if (!current || current.games !== games) return current;
           const updated = { ...current, flagged };
-          saveCachedGameData(username, updated);
+          saveCachedGameData(username, updated, `${providers}:${chessUsername}`);
           return updated;
         });
         if (evalPushes.length > 0) {
@@ -946,7 +965,7 @@ export default function GamePanel({
 
   
   if (!initialUsernameChecked) return null; // avoid a flash of the form before we've checked localStorage
-  if (!username) return <UsernameForm onSubmit={setUsername} />;
+  if (!username) return <UsernameForm onSubmit={(name, chessName, sources) => { setProvider(sources === "chesscom" ? "chesscom" : "lichess"); setProviders(sources); setChessUsername(chessName); setUsername(name || chessName); }} />;
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center gap-4 text-sm text-neutral-500">
