@@ -1,4 +1,6 @@
 import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/lib/auth.config";
 import { encryptOAuthToken } from "@/lib/auth/tokenEncryption";
@@ -11,11 +13,38 @@ const USER_SELECT = { id: true, username: true, plan: true, email: true } as con
 // middleware is NOT allowed to import.
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  // The edge-safe authConfig can't hold this provider: authorize() touches
+  // Prisma, which middleware bundles must never see.
+  providers: [
+    ...authConfig.providers,
+    Credentials({
+      id: "email",
+      name: "Email",
+      credentials: { token: { label: "Magic link token", type: "text" } },
+      authorize: async (credentials) => {
+        const token = typeof credentials?.token === "string" ? credentials.token : null;
+        if (!token) return null;
+        const tokenHash = createHash("sha256").update(token).digest("hex");
+        const record = await prisma.emailLoginToken.findUnique({ where: { tokenHash } });
+        if (!record || record.usedAt || record.expiresAt < new Date()) return null;
+        await prisma.emailLoginToken.update({ where: { id: record.id }, data: { usedAt: new Date() } });
+        const existing = await prisma.user.findUnique({
+          where: { email: record.email },
+          select: USER_SELECT,
+        });
+        const user = existing ?? await prisma.user.create({
+          data: { email: record.email, username: record.email.split("@")[0] },
+          select: USER_SELECT,
+        });
+        return { id: user.id, email: user.email, name: user.username };
+      },
+    }),
+  ],
   session: { strategy: "jwt" },
   trustHost : true,
   callbacks: {
     async signIn({ user, account }) {
-      if (account?.provider === "google") {
+      if (account?.provider === "google" || account?.provider === "email") {
         // Google/Email is the primary durable identity: email-keyed User row.
         const email = user.email?.toLowerCase();
         if (!email) return false;
@@ -82,7 +111,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return false;
     },
     async jwt({ token, user, account }) {
-      if (account?.provider === "google") {
+      if (account?.provider === "google" || account?.provider === "email") {
         const email = (user?.email ?? token.email)?.toLowerCase();
         if (email) {
           const dbUser = await prisma.user.findUnique({

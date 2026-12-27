@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -44,6 +45,11 @@ export default function ConnectAccountsModal({
   const [chess, setChess] = useState<VerifyState>({ step: "idle", username: "", busy: false });
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [pgnText, setPgnText] = useState("");
+  const [pgnColor, setPgnColor] = useState<"white" | "black">("white");
+  const [pgnBusy, setPgnBusy] = useState(false);
+  const [pgnMessage, setPgnMessage] = useState<string | null>(null);
+  const router = useRouter();
 
   const refresh = useCallback(async () => {
     const res = await fetch("/api/account/chess-accounts");
@@ -108,6 +114,27 @@ export default function ConnectAccountsModal({
       setSyncMessage(`Imported ${synced} games — analysis is queued and running.`);
     } catch {
       setSyncMessage("Account linked. Sync didn't finish — use Sync Games to retry.");
+    }
+  }
+
+  async function importPgn() {
+    setPgnBusy(true);
+    setPgnMessage(null);
+    try {
+      const res = await fetch("/api/games/import-pgn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pgn: pgnText, playerColor: pgnColor }),
+      });
+      const data = (await res.json()) as { ok?: boolean; duplicate?: boolean; moves?: number; error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Import failed");
+      setPgnMessage(data.duplicate ? "Already in your archive — nothing new added." : `Imported ${data.moves ?? 0} moves — analysis is queued.`);
+      setPgnText("");
+      router.refresh();
+    } catch (error) {
+      setPgnMessage(error instanceof Error ? error.message : "Import failed");
+    } finally {
+      setPgnBusy(false);
     }
   }
 
@@ -206,6 +233,41 @@ export default function ConnectAccountsModal({
                 {chess.error && <p className="text-xs text-rose-300">{chess.error}</p>}
               </>
             )}
+          </div>
+
+          {/* PGN import */}
+          <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:col-span-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium">Import a PGN</h3>
+              <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-neutral-400">No account needed</span>
+            </div>
+            <p className="text-xs text-neutral-500">Paste a game from Chess.com, Lichess, or any PGN source. Which side did you play?</p>
+            <div className="flex gap-2">
+              {(["white", "black"] as const).map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => setPgnColor(color)}
+                  className={`rounded-full px-4 py-1.5 text-xs capitalize transition ${pgnColor === color ? "bg-white text-neutral-950" : "border border-white/15 text-neutral-400 hover:text-white"}`}
+                >
+                  {color}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={pgnText}
+              onChange={(event) => setPgnText(event.target.value)}
+              placeholder="[Event ...]&#10;[White ...]&#10;[Black ...]&#10;&#10;1. e4 e5 2. Nf3 …"
+              rows={5}
+              className="w-full rounded-xl border border-white/15 bg-black/60 px-3.5 py-2.5 font-mono text-xs text-white outline-none transition placeholder:text-neutral-600 focus:border-white/40"
+            />
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[11px] text-neutral-600">One game per import · analysis queues automatically</p>
+              <Button variant="primary" onClick={() => void importPgn()} disabled={pgnBusy || !pgnText.trim()}>
+                {pgnBusy ? "Importing…" : "Import game"}
+              </Button>
+            </div>
+            {pgnMessage && <p className="text-xs text-neutral-400">{pgnMessage}</p>}
           </div>
         </div>
 

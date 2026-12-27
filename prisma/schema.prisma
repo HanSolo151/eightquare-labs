@@ -68,6 +68,17 @@ model ChessAccount {
   @@unique([userId, provider])     // Max 1 Lichess and 1 Chess.com account per user
 }
 
+model EmailLoginToken {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+}
+
 // --- Games --------------------------------------------------------------
 
 model Game {
