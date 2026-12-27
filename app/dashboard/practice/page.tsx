@@ -5,6 +5,8 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { getGhostMoment } from "@/lib/ghost/getGhostMoment";
 import { getSparQueue } from "@/lib/dashboard/getSparQueue";
+import { gameSourceWhere } from "@/lib/dashboard/sourceFilter";
+import { resolveSourceFilter } from "@/lib/dashboard/sourceFilter.server";
 import { getNearMisses } from "@/lib/ghost/getNearMisses";
 import GhostReplay from "@/components/board/GhostReplay";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
@@ -13,19 +15,22 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Pill from "@/components/ui/Pill";
 
-export default function PracticePage() {
-  return <Suspense fallback={<DashboardPageFallback />}><DashboardPageContent /></Suspense>;
+export default function PracticePage({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
+  return <Suspense fallback={<DashboardPageFallback />}><DashboardPageContent searchParams={searchParams} /></Suspense>;
 }
 
-async function DashboardPageContent() {
-  const session = await auth();
+async function DashboardPageContent({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
+  const [query, session] = await Promise.all([searchParams, auth()]);
   const userId = getSessionUserId(session);
   if (!userId) return <p className="text-sm text-neutral-400">Sign in to continue.</p>;
+  const source = await resolveSourceFilter(query.source);
+  const sourceWhere = gameSourceWhere(source);
 
   const [recentGame, progress, nearMisses] = await Promise.all([
     prisma.game.findFirst({
       where: {
         userId,
+        ...sourceWhere,
         OR: [
           { playerColor: "white", flags: { some: { color: "white" } } },
           { playerColor: "black", flags: { some: { color: "black" } } },
@@ -34,35 +39,33 @@ async function DashboardPageContent() {
       orderBy: [{ lichessCreatedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       select: { id: true },
     }),
-    getSparQueue(userId),
+    getSparQueue(userId, 8, source),
     getNearMisses(userId),
   ]);
   const moment = recentGame ? await getGhostMoment(userId, recentGame.id) : null;
 
   return <div className="space-y-6 pb-12">
-    <PageHeader eyebrow="Practice" title="Practice queue" description="Review unresolved flagged positions, then play them against Maia or an available opponent mimic." />
-
     {moment ? <section>
-      <GhostReplay key={`${moment.gameId}:${moment.ply}`} moment={moment} nearMisses={nearMisses} />
-      <div className="mt-5">
-        <Button href={`/dashboard/games/${encodeURIComponent(moment.gameId)}/ghost?ply=${moment.ply}`} variant="primary" size="md">Start this spar</Button>
-      </div>
-    </section> : <Card variant="dashed" className="text-xs text-neutral-500">No flagged moments yet. Sync and analyze some games first.</Card>}
+      <GhostReplay key={`${moment.gameId}:${moment.ply}`} moment={moment} nearMisses={nearMisses} showPageHeader startHref={`/dashboard/games/${encodeURIComponent(moment.gameId)}/ghost?ply=${moment.ply}`} />
+    </section> : <>
+      <PageHeader eyebrow="Play" title="Replay a position" description="Return to a moment from one of your games, play another line, and notice what the position has to teach you." />
+      <Card variant="dashed" className="px-5 py-7"><h2 className="text-base font-medium text-neutral-200">Your practice list is ready when you are.</h2><p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500">Import a few games to find positions to revisit, or jump into a daily puzzle while your archive is getting started.</p><Button href="/dashboard/practice/daily" variant="primary" className="mt-4">Try today&apos;s puzzle <span aria-hidden="true">?</span></Button></Card>
+    </>}
 
     <Card>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-widest text-neutral-500">Your practice progress</p>
-          <h2 className="mt-1 text-lg font-medium text-neutral-100">{!progress.trackingAvailable ? "Progress tracking is unavailable" : progress.flagged ? `${progress.resolved} of ${progress.flagged} flagged positions marked resolved` : "No flagged positions yet"}</h2>
+          <p className="text-xs uppercase tracking-widest text-neutral-500">Your practice rhythm</p>
+          <h2 className="mt-1 text-lg font-medium text-neutral-100">{!progress.trackingAvailable ? "Practice history is unavailable" : progress.flagged ? `${progress.resolved} of ${progress.flagged} positions revisited` : "Your first position is waiting"}</h2>
         </div>
         {progress.trackingAvailable && <p className="font-mono text-xs tabular-nums text-neutral-400">{progress.total} to revisit</p>}
       </div>
       {progress.trackingAvailable ? <>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-lg bg-white/10" role="progressbar" aria-label="Personal flagged-position progress" aria-valuemin={0} aria-valuemax={Math.max(progress.flagged, 1)} aria-valuenow={progress.resolved}>
-          <div className="h-full rounded-lg bg-emerald-300 transition-[width]" style={{ width: `${progress.flagged ? (progress.resolved / progress.flagged) * 100 : 0}%` }} />
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Personal flagged-position progress" aria-valuemin={0} aria-valuemax={Math.max(progress.flagged, 1)} aria-valuenow={progress.resolved}>
+          <div className="h-full rounded-full bg-emerald-300 transition-[width]" style={{ width: `${progress.flagged ? (progress.resolved / progress.flagged) * 100 : 0}%` }} />
         </div>
-        <p className="mt-2 text-[11px] leading-5 text-neutral-500">Personal checklist across Daily Puzzle and spar. A resolved marker tracks practice activity; it does not verify skill or whether Stockfish assist was used.</p>
-      </> : <p className="mt-2 text-[11px] leading-5 text-amber-200/80">The database is missing practice-tracking tables. Flagged positions remain available below; apply the pending Prisma migrations to restore progress and resolved-position tracking.</p>}
+        <p className="mt-2 text-[11px] leading-5 text-neutral-500">Positions you have explored in Daily Puzzle and spar. A useful reminder of the ideas you have spent time with.</p>
+      </> : <p className="mt-2 text-[11px] leading-5 text-neutral-500">Practice history is unavailable just now. You can still explore the positions below.</p>}
     </Card>
 
     {progress.items.length > 0 && <Card>
@@ -81,7 +84,7 @@ async function DashboardPageContent() {
 
     <p className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-neutral-500">
       <Link href="/dashboard/practice/daily" className="hover:text-white">Try today&apos;s puzzle →</Link>
-      <Link href="/dashboard/signature" className="hover:text-white">View your dossier →</Link>
+      <Link href="/dashboard/signature" className="hover:text-white">Explore your progress →</Link>
     </p>
   </div>;
 }

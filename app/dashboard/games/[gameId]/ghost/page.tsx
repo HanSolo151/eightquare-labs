@@ -34,7 +34,7 @@ async function GhostReplayPageContent({ params, searchParams }: GhostReplayPageP
 
   return <div className="space-y-6 pb-12">
     <Link href={`/dashboard/games/${encodeURIComponent(gameId)}`} className="inline-flex text-xs text-neutral-400 hover:text-white">← Back to game</Link>
-    <PageHeader eyebrow="Ghost replay" title="The moment it went wrong" description={`Move ${Math.floor(moment.ply / 2) + 1}, vs ${moment.opponentUsername} · ${moment.cpLoss === null ? "forced-mate evaluation" : `${Math.round(moment.cpLoss)} cp loss`}`} />
+    <PageHeader eyebrow="Position replay" title="Try another line" description={`Explore move ${Math.floor(moment.ply / 2) + 1} from your game with ${moment.opponentUsername}. The engine marks this as a turning point in the position.`} />
     <GhostReplay key={`${moment.gameId}:${moment.ply}`} moment={moment} nearMisses={nearMisses} />
   </div>;
 }

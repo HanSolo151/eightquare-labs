@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import { prisma } from "@/lib/prisma";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 const SKIP_COOLDOWN_DAYS = 3;
 const SKIP_RETIRE_THRESHOLD = 3;
@@ -25,10 +26,10 @@ function isMissingTable(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "P2021";
 }
 
-export async function getDailyPuzzle(userId: string): Promise<DailyPuzzleSnapshot> {
+export async function getDailyPuzzle(userId: string, source: SourceFilter = "all"): Promise<DailyPuzzleSnapshot> {
   const [flags, statesResult, resolvedResult] = await Promise.all([
     prisma.flaggedMove.findMany({
-      where: { game: { userId } },
+      where: { game: { userId, ...gameSourceWhere(source) } },
       orderBy: { cpLoss: { sort: "desc", nulls: "first" } },
       select: {
         ply: true, cpLoss: true, mateBefore: true, mateAfter: true, severity: true, color: true,

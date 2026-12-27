@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getBiasData, type BiasData } from "@/lib/bias/getBiasData";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 import type { GamePhase, WeaknessPattern } from "@/types";
 
 // Step 4/6: Screen 3 (Patterns). Like getDashboardData, this only reads
@@ -103,14 +104,15 @@ export interface PatternsData {
   meta: { gamesEvaluated: number; gamesFetched: number; confidence: string };
 }
 
-export async function getPatternsData(userId: string): Promise<PatternsData> {
+export async function getPatternsData(userId: string, source: SourceFilter = "all"): Promise<PatternsData> {
+  const sourceWhere = gameSourceWhere(source);
   const [games, flags, weaknessRow, bias] = await Promise.all([
     prisma.game.findMany({
-      where: { userId },
+      where: { userId, ...sourceWhere },
       select: { id: true, openingName: true, openingEco: true },
     }),
     prisma.flaggedMove.findMany({
-      where: { game: { userId } },
+      where: { game: { userId, ...sourceWhere } },
       select: {
         gameId: true,
         gamePhase: true,
@@ -120,7 +122,7 @@ export async function getPatternsData(userId: string): Promise<PatternsData> {
       },
     }),
     prisma.weaknessProfileRow.findUnique({ where: { userId } }),
-    getBiasData(userId),
+    getBiasData(userId, source),
   ]);
 
   // --- Openings ranked by blunder rate ---------------------------------
@@ -183,6 +185,10 @@ export async function getPatternsData(userId: string): Promise<PatternsData> {
   const patterns: WeaknessPattern[] = weaknessRow
     ? (weaknessRow.patterns as unknown as WeaknessPattern[])
     : [];
+  // Scope persisted weakness-pattern occurrences to the selected source:
+  // the aggregate row is global, so occurrences pointing at games outside
+  // the filter are dropped here.
+  const scopedGameIds = new Set(games.map((game) => game.id));
   const weaknessPatterns: PatternsWeaknessPattern[] = [...patterns]
     // Older rows contain only phase buckets (opening/middlegame/endgame).
     // A phase is not a weakness motif, so keep those legacy claims off the
@@ -190,6 +196,11 @@ export async function getPatternsData(userId: string): Promise<PatternsData> {
     .filter((pattern) => Array.isArray(pattern.tags) && pattern.tags.some((tag) =>
       tag !== "opening" && tag !== "middlegame" && tag !== "endgame"
     ))
+    .map((pattern) => ({
+      ...pattern,
+      occurrences: pattern.occurrences.filter((occurrence) => scopedGameIds.has(occurrence.gameId)),
+    }))
+    .filter((pattern) => pattern.occurrences.length > 0)
     .sort((a, b) => b.occurrences.length - a.occurrences.length)
     .slice(0, MAX_WEAKNESS_PATTERNS_RETURNED)
     .map((pattern) => ({

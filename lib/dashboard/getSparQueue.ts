@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 export interface SparQueueItem {
   gameId: string;
@@ -22,10 +23,10 @@ function isMissingTable(error: unknown): boolean {
 }
 
 /** Persisted flagged positions not already solved in Daily or the spar flow. */
-export async function getSparQueue(userId: string, limit = 8): Promise<SparQueueSnapshot> {
+export async function getSparQueue(userId: string, limit = 8, source: SourceFilter = "all"): Promise<SparQueueSnapshot> {
   const [flags, dailyResult, sparResult] = await Promise.all([
     prisma.flaggedMove.findMany({
-      where: { game: { userId } },
+      where: { game: { userId, ...gameSourceWhere(source) } },
       select: {
         gameId: true, ply: true, moveNumber: true, severity: true,
         flagType: true, cpLoss: true, color: true,

@@ -71,7 +71,7 @@ export function SyncPanel({ initialTotalGames }: SyncPanelProps) {
   }
 
   return (
-    <Card as="section" id="game-sync" className="space-y-2 p-4">
+    <Card as="section" className="space-y-2 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-neutral-400">
           {busy

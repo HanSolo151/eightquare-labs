@@ -21,6 +21,9 @@ type NewGamesResponse = {
   lastGameTimestamp: number | null;
 };
 
+const newGamesChecksInFlight = new Map<string, Promise<NewGamesResponse>>();
+const backgroundNewGamesChecksInFlight = new Set<string>();
+
 function requireBrowser(): void {
   if (typeof window === "undefined" || typeof indexedDB === "undefined") {
     throw new Error("Profile cache is only available in a browser.");
@@ -132,6 +135,15 @@ function reportBackgroundError(error: unknown): void {
   window.dispatchEvent(new CustomEvent(PROFILE_CACHE_ERROR_EVENT, { detail: { message } }));
 }
 
+function checkForNewGamesInBackground(userId: string): void {
+  if (backgroundNewGamesChecksInFlight.has(userId)) return;
+  backgroundNewGamesChecksInFlight.add(userId);
+  void Promise.resolve()
+    .then(() => checkForNewGames(userId))
+    .catch(reportBackgroundError)
+    .finally(() => backgroundNewGamesChecksInFlight.delete(userId));
+}
+
 /**
  * Returns IndexedDB data immediately when available. A database miss is
  * rehydrated from Postgres before it is cached; the Lichess freshness check
@@ -143,20 +155,37 @@ export async function loadProfile(userId: string): Promise<UserProfileCache> {
 
   const cached = await readProfileCache(userId);
   if (cached) {
-    void checkForNewGames(userId).catch(reportBackgroundError);
+    checkForNewGamesInBackground(userId);
     return cached;
   }
 
   const profile = await readPostgresProfile(userId);
   await saveProfileCache(profile);
-  void checkForNewGames(userId).catch(reportBackgroundError);
+  checkForNewGamesInBackground(userId);
   return profile;
 }
 
-export async function checkForNewGames(userId: string): Promise<NewGamesResponse> {
+export function checkForNewGames(userId: string): Promise<NewGamesResponse> {
   if (!userId.trim()) throw new Error("A user ID is required to check for new games.");
   requireBrowser();
 
+  const existingCheck = newGamesChecksInFlight.get(userId);
+  if (existingCheck) return existingCheck;
+
+  const check = requestNewGamesCheck(userId);
+  newGamesChecksInFlight.set(userId, check);
+  void check.then(
+    () => {
+      if (newGamesChecksInFlight.get(userId) === check) newGamesChecksInFlight.delete(userId);
+    },
+    () => {
+      if (newGamesChecksInFlight.get(userId) === check) newGamesChecksInFlight.delete(userId);
+    },
+  );
+  return check;
+}
+
+async function requestNewGamesCheck(userId: string): Promise<NewGamesResponse> {
   const response = await fetch("/api/profile-cache/check", { cache: "no-store" });
   if (!response.ok) throw await responseError(response, "Could not check for new Lichess games.");
   const payload: unknown = await response.json();

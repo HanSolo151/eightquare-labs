@@ -6,6 +6,7 @@ import { updateWeaknessProfile } from "@/lib/profile/weaknessProfile";
 import { updateBiasProfile, type BiasProfileState } from "@/lib/bias/updateBiasProfile";
 import { extractMoveFeatures } from "@/lib/features/extractFeatures";
 import { flagMoves } from "@/lib/flags/flagEngine";
+import { annotateFlagFindability } from "@/lib/flags/flagFindability";
 import type { GameEval, MoveFeature, WeaknessProfile, FlaggedMove, PlayerProfile } from "@/types";
 
 interface PushBody {
@@ -175,16 +176,44 @@ export async function POST(req: NextRequest) {
     mostCommonOpenings: [],
     avgOpponentRating: null,
   };
+  // Timing context comes from the stored profile so rushed-decision flags are
+  // comparable across eval paths; the client-submitted profile is never trusted.
+  const profileRow = await prisma.playerProfile.findUnique({
+    where: { userId },
+    select: { avgMoveTimeSecByPhase: true },
+  });
+  const phaseAvg = (phase: "opening" | "middlegame" | "endgame") => {
+    const value = isRecord(profileRow?.avgMoveTimeSecByPhase)
+      ? profileRow.avgMoveTimeSecByPhase[phase]
+      : null;
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  };
+  const timingProfile: PlayerProfile = {
+    ...neutralPlayerProfile,
+    avgMoveTimeSecByPhase: {
+      opening: phaseAvg("opening"),
+      middlegame: phaseAvg("middlegame"),
+      endgame: phaseAvg("endgame"),
+    },
+  };
   const emptyWeaknessProfile: WeaknessProfile = {
     username: neutralPlayerProfile.username,
     patterns: [], evaluatedGameIds: [], gamesEvaluated: 0, gamesFetched: 0, confidence: "low", builtAt: Date.now(),
   };
   const canonicalFlags = flagMoves(
     canonicalMoveFeatures,
-    neutralPlayerProfile,
+    timingProfile,
     emptyWeaknessProfile,
     gameEval,
     game.playerColor,
+  );
+  await annotateFlagFindability(
+    canonicalFlags,
+    storedMoves,
+    gameEval,
+    game.playerColor as "white" | "black",
+    game.playerRating,
+    game.opponentRating,
   );
 
   let transactionAttempt = 0;
@@ -234,6 +263,9 @@ export async function POST(req: NextRequest) {
             : undefined,
           cascadeMeta: f.cascadeMeta
             ? (f.cascadeMeta as unknown as Prisma.InputJsonValue)
+            : undefined,
+          findability: f.findability
+            ? (f.findability as unknown as Prisma.InputJsonValue)
             : undefined,
           evalConfidence: f.evalConfidence,
           explanation: f.explanation,

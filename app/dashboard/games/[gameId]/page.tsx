@@ -114,7 +114,9 @@ async function SavedGamePageContent({ params, searchParams }: SavedGamePageProps
     explanation: flag.explanation,
     timeSpentSec: flag.timeSpentSec,
     phaseAvgSec: flag.phaseAvgSec,
+    timeRatio: flag.timeRatio,
     gamePhase: flag.gamePhase,
+    findability: flag.findability as { rank: number | null; probability: number; model?: string } | null,
     patternDescription: flag.matchedWeaknessId ? patternDescriptionById.get(flag.matchedWeaknessId) ?? null : null,
   }));
   const gameSummary = summarizeGame(moves, flags);
@@ -123,11 +125,11 @@ async function SavedGamePageContent({ params, searchParams }: SavedGamePageProps
     <div className="space-y-6 pb-12">
       <Link href="/dashboard/games" className="inline-flex text-xs text-neutral-400 hover:text-white">← Back to games</Link>
       {paceSignal && <AmbientPaceSignal signal={paceSignal} />}
-      <PageHeader eyebrow="Saved game review" title={`vs ${game.opponentUsername}`} description={<>
+      <PageHeader eyebrow="Replay and review" title={`Your game with ${game.opponentUsername}`} description={<>
               {game.openingName ?? "Opening unavailable"}{game.openingEco ? ` · ${game.openingEco}` : ""}
               {game.lichessCreatedAt && <> · <time dateTime={game.lichessCreatedAt.toISOString()} suppressHydrationWarning>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(game.lichessCreatedAt)}</time></>}
               {` · ${game.playerColor} · ${game.result}`}
-              {game.flags.length > 0 && <Link className="ml-2 text-amber-300 hover:text-amber-200" href={`/dashboard/games/${encodeURIComponent(gameId)}/ghost`}>See the moment it went wrong →</Link>}
+              {game.flags.length > 0 && <Link className="ml-2 text-amber-300 hover:text-amber-200" href={`/dashboard/games/${encodeURIComponent(gameId)}/ghost`}>Explore a turning point →</Link>}
       </>} aside={<Card aria-label="Game summary" className="max-w-md p-3">
             <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-500">Game summary</p>
             <p className="mt-1 text-xs leading-5 text-neutral-300">{gameSummary}</p>

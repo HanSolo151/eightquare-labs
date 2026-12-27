@@ -22,17 +22,28 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
-/* "math-grid" theme — dark, monospace, graph-paper background. Shared by
-   all three dashboard screens via app/dashboard/layout.tsx. */
+/* Dashboard ground — flat near-black with a faint cinematic top glow. */
 .bg-math-grid {
   background-color: #000000;
   background-image:
-    repeating-linear-gradient(to right, rgba(255, 255, 255, 0.06) 0, rgba(255, 255, 255, 0.06) 1px, transparent 1px, transparent 32px),
-    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 0, rgba(255, 255, 255, 0.06) 1px, transparent 1px, transparent 32px);
-  background-size: 32px 32px;
+    radial-gradient(1100px 520px at 50% -14%, rgba(245, 200, 66, 0.045), transparent 70%),
+    radial-gradient(900px 500px at 85% 110%, rgba(255, 255, 255, 0.03), transparent 70%);
+}
+
+/* Faint 8x8 checkerboard wash — chess motif for hero surfaces. */
+.bg-checker {
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.045) 75%),
+    linear-gradient(45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.045) 75%);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+::selection {
+  background: rgba(245, 200, 66, 0.25);
 }
 
 @keyframes dashboard-route-enter {

@@ -17,9 +17,10 @@ datasource db {
 
 model User {
   id                String    @id @default(cuid())
-  lichessId         String?   @unique // Lichess account id — stable, unlike username
-  username          String // Lichess username — display only, can change
-  chessComUsername  String?
+  email             String?   @unique // Primary durable identity (Google/Email sign-in)
+  lichessId         String?   @unique // Legacy Lichess account id — stable, unlike username
+  username          String // Display username (Lichess legacy or account name)
+  chessComUsername  String? // Legacy; superseded by ChessAccount rows
   historyProviders  String   @default("lichess")
   plan              String    @default("free")
   accessToken       String? // AES-GCM encrypted; derived key requires stable AUTH_SECRET
@@ -34,12 +35,37 @@ model User {
   createdAt         DateTime  @default(now())
 
   games                  Game[]
+  chessAccounts          ChessAccount[]
   profile                PlayerProfile?
   weaknessProfile        WeaknessProfileRow?
   biasProfile            BiasProfile?
   dailyPuzzleStates      DailyPuzzleState[]
   resolvedSparPositions  ResolvedSparPosition[]
   vanityEvaluationJobs   VanityEvaluationJob[]
+}
+
+// Bound chess-platform identities. A User signs in once (Google/Email) and
+// links Lichess via OAuth and/or Chess.com via profile challenge verification.
+// Lichess OAuth tokens live here (encrypted); Chess.com needs no token.
+model ChessAccount {
+  id              String    @id @default(cuid())
+  userId          String
+  provider        String    // "lichess" | "chesscom"
+  platformId      String    // stable Lichess ID or lowercase Chess.com username
+  username        String    // display username
+  accessTokenEnc  String?   // AES-GCM encrypted token (Lichess)
+  refreshTokenEnc String?
+  isVerified      Boolean   @default(false)
+  syncWatermark   DateTime?
+  backfillComplete Boolean  @default(false)
+  backfillCursor  String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, platformId]) // Prevent two users from claiming the same chess account
+  @@unique([userId, provider])     // Max 1 Lichess and 1 Chess.com account per user
 }
 
 // --- Games --------------------------------------------------------------
@@ -117,6 +143,7 @@ model FlaggedMove {
 
   pivotMove      Json?
   cascadeMeta    Json?
+  findability    Json?
   evalConfidence String
 
   explanation String

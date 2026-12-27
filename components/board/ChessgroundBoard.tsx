@@ -21,6 +21,7 @@ interface ChessgroundBoardProps {
   onUserMove?: (from: Key, to: Key) => void;
   ghostLayers?: { fen: string; tint: string; opacity?: number; label: string }[];
   ghostArrows?: { from: Key; to: Key; tint: string; label: string }[];
+  maxSize?: number;
 }
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
@@ -63,6 +64,7 @@ export default function ChessgroundBoard({
   onUserMove,
   ghostLayers,
   ghostArrows,
+  maxSize = 480,
 }: ChessgroundBoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
@@ -117,7 +119,7 @@ export default function ChessgroundBoard({
   }, [fen, orientation, interactive, dests, lastMove]);
 
   const basePieces = ghostLayers?.length ? piecesBySquare(fen) : null;
-  return <div style={{ position: "relative", width: "min(480px, 100%)", aspectRatio: "1 / 1" }}>
+  return <div style={{ position: "relative", width: `min(${maxSize}px, 100%, 70vh)`, aspectRatio: "1 / 1", marginInline: "auto" }}>
     <div ref={el} style={{ width: "100%", height: "100%" }} />
     {ghostLayers?.map((layer) => {
       const layerPieces = piecesBySquare(layer.fen);

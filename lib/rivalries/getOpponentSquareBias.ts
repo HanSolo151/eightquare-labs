@@ -2,12 +2,13 @@ import { Chess } from "chess.js";
 import { prisma } from "@/lib/prisma";
 import { parseSquare } from "@/lib/bias/squareGeometry";
 import type { SquareBias } from "@/lib/bias/updateBiasProfile";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 /** Builds a flagged-destination distribution for this matchup. Unflagged
  * moves and per-move clock data are not persisted, so this is not a rate. */
-export async function getOpponentSquareBias(userId: string, opponentUsername: string): Promise<{ squareBias: SquareBias; sampleSize: number }> {
+export async function getOpponentSquareBias(userId: string, opponentUsername: string, source: SourceFilter = "all"): Promise<{ squareBias: SquareBias; sampleSize: number }> {
   const games = await prisma.game.findMany({
-    where: { userId, opponentUsername: { equals: opponentUsername, mode: "insensitive" } },
+    where: { userId, ...gameSourceWhere(source), opponentUsername: { equals: opponentUsername, mode: "insensitive" } },
     select: {
       moves: true, playerColor: true,
       flags: { select: { ply: true, cpLoss: true, flagType: true, color: true } },

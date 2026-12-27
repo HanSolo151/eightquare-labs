@@ -18,12 +18,12 @@ export default function PersonalRecords({ records }: { records: PersonalRecordsD
 
   return (
     <Card className="space-y-1 p-5">
-      <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Personal records</p>
+      <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-500">Personal records</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {biggestComeback && (
           <Link
             href={`/dashboard/games/${biggestComeback.gameId}?ply=${biggestComeback.ply}`}
-            className="block rounded-lg transition hover:border-emerald-300/30 hover:bg-white/[0.06]"
+            className="block rounded-2xl transition hover:border-emerald-300/30 hover:bg-white/[0.06]"
           >
             <Card as="article" className="h-full">
             <p className="text-xs text-neutral-400">Biggest recorded comeback</p>
@@ -42,7 +42,7 @@ export default function PersonalRecords({ records }: { records: PersonalRecordsD
         {longestWin && (
           <Link
             href={`/dashboard/games/${longestWin.gameId}`}
-            className="block rounded-lg transition hover:border-emerald-300/30 hover:bg-white/[0.06]"
+            className="block rounded-2xl transition hover:border-emerald-300/30 hover:bg-white/[0.06]"
           >
             <Card as="article" className="h-full">
             <p className="text-xs text-neutral-400">Longest win</p>
@@ -58,7 +58,7 @@ export default function PersonalRecords({ records }: { records: PersonalRecordsD
         {bestWinVsHigherRated && (
           <Link
             href={`/dashboard/games/${bestWinVsHigherRated.gameId}`}
-            className="block rounded-lg transition hover:border-emerald-300/30 hover:bg-white/[0.06]"
+            className="block rounded-2xl transition hover:border-emerald-300/30 hover:bg-white/[0.06]"
           >
             <Card as="article" className="h-full">
             <p className="text-xs text-neutral-400">Best win vs. higher rated</p>

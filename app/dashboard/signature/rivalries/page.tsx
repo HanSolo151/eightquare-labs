@@ -3,21 +3,23 @@ import { Suspense } from "react";
 import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getRivalriesList } from "@/lib/rivalries/getRivalriesList";
+import { resolveSourceFilter } from "@/lib/dashboard/sourceFilter.server";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
 import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
 
-export default function SignatureRivalriesPage() {
-  return <Suspense fallback={<DashboardPageFallback />}><RivalriesPageContent /></Suspense>;
+export default function SignatureRivalriesPage({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
+  return <Suspense fallback={<DashboardPageFallback />}><RivalriesPageContent searchParams={searchParams} /></Suspense>;
 }
 
-async function RivalriesPageContent() {
-  const userId = getSessionUserId(await auth());
+async function RivalriesPageContent({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
+  const [query, userId] = await Promise.all([searchParams, auth().then((s) => getSessionUserId(s))]);
   if (!userId) return <p className="text-sm text-neutral-400">Sign in to see your rivalries.</p>;
-  const rivalries = await getRivalriesList(userId);
+  const source = await resolveSourceFilter(query.source);
+  const rivalries = await getRivalriesList(userId, source);
   return <div className="space-y-6 pb-12">
-    <PageHeader eyebrow="Rivalries" title="Repeated losses" description="Built entirely from your own game history — nothing here is visible to anyone but you." />
-    {rivalries.length === 0 ? <Card variant="dashed" className="text-xs text-neutral-500">No repeated losses to one opponent yet.</Card> : (
+    <PageHeader eyebrow="Progress / matchups" title="Games that make you think" description="Revisit opponents who have challenged you across multiple games and see how each matchup has unfolded." />
+    {rivalries.length === 0 ? <Card variant="dashed" className="px-5 py-7 text-sm leading-6 text-neutral-500">No repeated matchups in your archive yet. As you play more games, the interesting rivalries will find their way here.</Card> : (
       <ol className="grid gap-3 sm:grid-cols-2">
         {rivalries.map((rivalry) => <li key={rivalry.opponentUsername.toLowerCase()}>
           <Link href={`/dashboard/signature/rivalries/${encodeURIComponent(rivalry.opponentUsername)}`} className="block transition-colors hover:text-white">

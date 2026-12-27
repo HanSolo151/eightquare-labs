@@ -1,8 +1,4 @@
 export const MATCHING_CONFIG = {
-  VANITY_ELIGIBLE_RESULT: "win",
-  VANITY_REQUIRE_RATED: true,
-  // null means every Lichess speed (including correspondence) is eligible.
-  VANITY_ELIGIBLE_SPEEDS: null,
   VANITY_EVAL_JOB_MAX_ATTEMPTS: 5,
   VANITY_EVAL_JOB_LEASE_MINUTES: 15,
   VANITY_EVAL_JOB_CHECKPOINT_PLIES: 8,

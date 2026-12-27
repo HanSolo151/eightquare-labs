@@ -136,11 +136,11 @@ export default function StyleMatchAnalysis({
 
     <section className="min-w-0 space-y-4">
       <Card as="header" variant="muted" className="sm:p-5">
-        <p className="text-[10px] uppercase tracking-[0.22em] text-emerald-200/70">Style Match review · {selected.playerColor}</p>
+        <p className="text-[10px] uppercase tracking-[0.22em] text-neutral-500">Style Match review · {selected.playerColor}</p>
         <h2 className="mt-2 text-xl font-semibold">vs {selected.opponentUsername}</h2>
         <p className="mt-1 text-xs text-neutral-400">{selected.openingName ?? "Opening unavailable"}{selected.openingEco ? ` · ${selected.openingEco}` : ""} · {selected.rated ? "rated" : "casual"}{selected.playerRating ? ` · your rating ${selected.playerRating}` : ""}</p>
-        <p className="mt-3 text-xs leading-5 text-neutral-500">The comparison runs in this browser. Similarity is a broad style resemblance from phase-level moves; it is not a playing-strength score or an identical-line claim.</p>
-        <Link href={`/dashboard/games/${encodeURIComponent(selected.id)}`} className="mt-3 inline-flex text-xs text-emerald-200 hover:text-white">Open board replay →</Link>
+        <p className="mt-3 text-xs leading-5 text-neutral-500">Runs in your browser. Similarity is a vibe match on phase-level moves — not a strength rating, and not a claim you played the same lines.</p>
+        <Link href={`/dashboard/games/${encodeURIComponent(selected.id)}`} className="mt-3 inline-flex text-xs text-amber-200 hover:text-white">Open board replay →</Link>
       </Card>
 
       {!calibration || profiles.length !== 90 ? <Card className="border-amber-200/20 text-sm text-amber-100">The 30-player style library is not available.</Card>
@@ -153,9 +153,9 @@ export default function StyleMatchAnalysis({
           {!selected.clocks && <p className="text-xs text-neutral-500">This game has no clock data, so time-pressure observations are unavailable too.</p>}
         </Card> : <>
           {analysis.overall && <Card className="border-emerald-300/20 bg-emerald-300/[0.04] sm:p-5">
-            <p className="text-[10px] uppercase tracking-widest text-emerald-200/70">Whole-game style</p>
+            <p className="text-[10px] uppercase tracking-widest text-neutral-500">Whole-game style</p>
             <h3 className="mt-2 text-lg font-medium">Across {analysis.overall.phaseCount} phases, your play was closest to {analysis.overall.name}</h3>
-            <p className="mt-1 text-xs leading-5 text-neutral-400">This combines each available phase’s normalized distance. A lower distance means a closer fit within this 30-player library; it is not a confidence percentage.</p>
+            <p className="mt-1 text-xs leading-5 text-neutral-400">Combines each phase&apos;s distance to the library — smaller means closer fit. Not a confidence score.</p>
           </Card>}
 
           <div className="grid gap-3 md:grid-cols-3">
@@ -178,10 +178,10 @@ export default function StyleMatchAnalysis({
             {analysis.pressure ? <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <QualityCard title="Under time pressure" quality={analysis.pressure.pressured} />
               <QualityCard title="With more time" quality={analysis.pressure.other} />
-            </div> : <p className="mt-2 text-xs leading-5 text-neutral-400">Not enough clock-tagged evaluated moves to compare time-pressure decisions. When available, pressure is inferred from remaining clock and move evaluation; this is an estimate, not a rating.</p>}
+            </div> : <p className="mt-2 text-xs leading-5 text-neutral-400">Not enough clock-tagged moves to compare. When it is, pressure is inferred from remaining clock and eval — a guess, not a rating.</p>}
             {analysis.pressure && <p className="mt-3 text-xs leading-5 text-neutral-400">{pressureTakeaway(analysis.pressure.pressured, analysis.pressure.other)}</p>}
             {phaseQualityTakeaway(analysis.qualityByPhase) && <p className="mt-2 text-xs leading-5 text-neutral-400">{phaseQualityTakeaway(analysis.qualityByPhase)}</p>}
-            <p className="mt-3 text-[10px] leading-5 text-neutral-600">Move evaluation uses the saved engine score before and after your move. It describes this game only; it does not prove a lasting strength or weakness.</p>
+            <p className="mt-3 text-[10px] leading-5 text-neutral-600">Move quality comes from the saved engine score before and after each move — a read on this game, not proof of a lasting habit.</p>
           </Card>
         </>}
     </section>

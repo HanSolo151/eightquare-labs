@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 import type { EvalPoint, WeaknessPattern } from "@/types";
 import { toPlayerPerspective } from "@/lib/eval/toPlayerPerspective";
 
@@ -43,15 +44,16 @@ export interface OpeningBreadth {
 }
 
 /** Count distinct recorded ECO codes and separately report games without one. */
-export async function getOpeningBreadth(userId: string): Promise<OpeningBreadth> {
+export async function getOpeningBreadth(userId: string, source: SourceFilter = "all"): Promise<OpeningBreadth> {
+  const sourceWhere = gameSourceWhere(source);
   const [ecoRows, gamesWithEco, gamesWithoutEco] = await Promise.all([
     prisma.game.findMany({
-      where: { userId, openingEco: { not: null } },
+      where: { userId, ...sourceWhere, openingEco: { not: null } },
       select: { openingEco: true },
       distinct: ["openingEco"],
     }),
-    prisma.game.count({ where: { userId, openingEco: { not: null } } }),
-    prisma.game.count({ where: { userId, openingEco: null } }),
+    prisma.game.count({ where: { userId, ...sourceWhere, openingEco: { not: null } } }),
+    prisma.game.count({ where: { userId, ...sourceWhere, openingEco: null } }),
   ]);
   return { distinctEcoCount: ecoRows.length, gamesWithEco, gamesWithoutEco };
 }
@@ -67,11 +69,12 @@ const COMEBACK_INDEX_THRESHOLD_CP = -200;
 const COMEBACK_INDEX_MIN_EVAL_DEPTH = 10;
 
 /** Share of evaluated wins that recovered from a 2-pawn deficit or forced mate. */
-export async function getComebackIndex(userId: string): Promise<ComebackIndex> {
+export async function getComebackIndex(userId: string, source: SourceFilter = "all"): Promise<ComebackIndex> {
+  const sourceWhere = gameSourceWhere(source);
   const [totalWinCount, evaluatedWins] = await Promise.all([
-    prisma.game.count({ where: { userId, result: "win" } }),
+    prisma.game.count({ where: { userId, ...sourceWhere, result: "win" } }),
     prisma.game.findMany({
-      where: { userId, result: "win", eval: { isNot: null } },
+      where: { userId, ...sourceWhere, result: "win", eval: { isNot: null } },
       select: { playerColor: true, eval: { select: { points: true } } },
     }),
   ]);
@@ -120,9 +123,9 @@ export interface BlunderHourStats {
 const MIN_BLUNDER_HOUR_GAMES = 5;
 
 /** Player-colored flagged moves per game grouped by UTC game-start hour. */
-export async function getBlunderHourStats(userId: string): Promise<BlunderHourStats> {
+export async function getBlunderHourStats(userId: string, source: SourceFilter = "all"): Promise<BlunderHourStats> {
   const games = await prisma.game.findMany({
-    where: { userId, lichessCreatedAt: { not: null } },
+    where: { userId, ...gameSourceWhere(source), lichessCreatedAt: { not: null } },
     select: {
       playerColor: true,
       lichessCreatedAt: true,
@@ -184,10 +187,11 @@ type ComebackCandidate = {
  * forced mate against the player. Mate scores are ranked separately and are
  * never displayed as centipawns.
  */
-export async function getPersonalRecords(userId: string): Promise<PersonalRecords> {
+export async function getPersonalRecords(userId: string, source: SourceFilter = "all"): Promise<PersonalRecords> {
+  const sourceWhere = gameSourceWhere(source);
   const [wonGames, evaluatedWins] = await Promise.all([
     prisma.game.findMany({
-      where: { userId, result: "win" },
+      where: { userId, ...sourceWhere, result: "win" },
       select: {
         id: true,
         opponentUsername: true,
@@ -198,7 +202,7 @@ export async function getPersonalRecords(userId: string): Promise<PersonalRecord
       },
     }),
     prisma.game.findMany({
-      where: { userId, result: "win", eval: { isNot: null } },
+      where: { userId, ...sourceWhere, result: "win", eval: { isNot: null } },
       select: {
         id: true,
         playerColor: true,
@@ -306,10 +310,11 @@ export interface MostExpensiveMove {
 }
 
 /** Largest recorded loss from one of the account holder's own moves. */
-export async function getMostExpensiveMove(userId: string): Promise<MostExpensiveMove | null> {
+export async function getMostExpensiveMove(userId: string, source: SourceFilter = "all"): Promise<MostExpensiveMove | null> {
+  const sourceWhere = gameSourceWhere(source);
   const [whiteMove, blackMove] = await Promise.all([
     prisma.flaggedMove.findFirst({
-      where: { color: "white", cpLoss: { not: null }, game: { userId, playerColor: "white" } },
+      where: { color: "white", cpLoss: { not: null }, game: { userId, ...sourceWhere, playerColor: "white" } },
       orderBy: { cpLoss: "desc" },
       select: {
         gameId: true,
@@ -321,7 +326,7 @@ export async function getMostExpensiveMove(userId: string): Promise<MostExpensiv
       },
     }),
     prisma.flaggedMove.findFirst({
-      where: { color: "black", cpLoss: { not: null }, game: { userId, playerColor: "black" } },
+      where: { color: "black", cpLoss: { not: null }, game: { userId, ...sourceWhere, playerColor: "black" } },
       orderBy: { cpLoss: "desc" },
       select: {
         gameId: true,
@@ -349,9 +354,9 @@ export async function getMostExpensiveMove(userId: string): Promise<MostExpensiv
 }
 
 /** A descriptive comparison of recent player move flags, not a rating estimate. */
-export async function getSelfCpLossTrend(userId: string): Promise<SelfCpLossTrend | null> {
+export async function getSelfCpLossTrend(userId: string, source: SourceFilter = "all"): Promise<SelfCpLossTrend | null> {
   const rows = await prisma.flaggedMove.findMany({
-    where: { game: { userId } },
+    where: { game: { userId, ...gameSourceWhere(source) } },
     orderBy: [{ game: { lichessCreatedAt: { sort: "desc", nulls: "last" } } }, { ply: "desc" }],
     take: 600,
     select: { gameId: true, ply: true, cpLoss: true, color: true, game: { select: { playerColor: true } } },
@@ -387,13 +392,13 @@ export async function getSelfCpLossTrend(userId: string): Promise<SelfCpLossTren
  * for one of those exact game/ply positions. This avoids guessing which pattern
  * a generic resolved position was intended to represent.
  */
-export async function getPatternProgressDeltas(userId: string): Promise<PatternProgressDelta[]> {
+export async function getPatternProgressDeltas(userId: string, source: SourceFilter = "all"): Promise<PatternProgressDelta[]> {
   const profile = await prisma.weaknessProfileRow.findUnique({ where: { userId }, select: { patterns: true } });
   const patterns = (profile?.patterns ?? []) as unknown as WeaknessPattern[];
   const occurrenceKeys = [...new Set(patterns.flatMap((pattern) => pattern.occurrences.map(({ gameId }) => gameId)))];
   if (!occurrenceKeys.length) return [];
   const games = await prisma.game.findMany({
-    where: { userId, lichessGameId: { in: occurrenceKeys } },
+    where: { userId, ...gameSourceWhere(source), lichessGameId: { in: occurrenceKeys } },
     select: { id: true, lichessGameId: true, lichessCreatedAt: true },
   });
   const internalGameIds = games.map((game) => game.id);
@@ -475,12 +480,12 @@ export async function getPatternProgressDeltas(userId: string): Promise<PatternP
 }
 
 /** Retrospective count of this month's multi-move evaluation-loss runs. */
-export async function getAmbientPaceAggregate(userId: string, now = new Date()): Promise<AmbientPaceAggregate | null> {
+export async function getAmbientPaceAggregate(userId: string, now = new Date(), source: SourceFilter = "all"): Promise<AmbientPaceAggregate | null> {
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const rows = await prisma.flaggedMove.findMany({
     where: {
       flagType: { in: ["tilt_cascade", "evaluation_cascade"] },
-      game: { userId, lichessCreatedAt: { gte: monthStart } },
+      game: { userId, ...gameSourceWhere(source), lichessCreatedAt: { gte: monthStart } },
     },
     select: { gameId: true, gamePhase: true, game: { select: { openingName: true } } },
   });

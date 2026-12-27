@@ -422,24 +422,24 @@ export default function PositionSpar({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="w-full">
             <p className="text-sm text-neutral-200">Play this position</p>
-            <p className="mt-1 text-xs text-neutral-500">Choose rating-conditioned Maia or mimic this opponent's opening history, then continue as rating-conditioned Maia.</p>
+            <p className="mt-1 text-xs text-neutral-500">Play Maia at a set rating, or mimic this opponent&apos;s actual opening — then it settles into rating-conditioned play.</p>
             {maiaWarmState === "warming" && <p className="mt-2 text-[10px] text-neutral-500" aria-live="polite">Warming Maia’s local model in the background…</p>}
             {maiaWarmState === "unavailable" && <p className="mt-2 text-[10px] text-amber-200/80">Maia could not prewarm; it will initialize when you start the spar.</p>}
-            {canMimic && <p className="mt-2 text-[10px] text-neutral-500" aria-live="polite">{mimicWarmState === "warming" ? `Preparing ${opponentUsername}’s opening history in the background…` : mimicWarmState === "ready" ? `${opponentUsername}’s opening history is ready.` : mimicWarmState === "partial" ? "Opening history is unavailable; rating-conditioned Maia will be used." : "Opponent opening history will be loaded in the background."}</p>}
+            {canMimic && <p className="mt-2 text-[10px] text-neutral-500" aria-live="polite">{mimicWarmState === "warming" ? `Preparing ${opponentUsername}’s opening history in the background…` : mimicWarmState === "ready" ? `${opponentUsername}’s opening history is ready.` : mimicWarmState === "partial" ? "Not enough of their games to mimic — falling back to Maia." : "Loading their opening history in the background."}</p>}
             <fieldset className="mt-4">
               <legend className="mb-2 text-[10px] uppercase tracking-widest text-neutral-500">Spar style</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 <Card as="label" className={`cursor-pointer p-3 transition ${displayedMode === "maia" ? "border-emerald-300/40 bg-emerald-300/10" : "hover:border-white/25"}`}>
                   <input className="sr-only" type="radio" name="spar-mode" value="maia" checked={displayedMode === "maia"} onChange={() => { setUserChoseMode(true); setSparMode("maia"); }} />
                   <span className="block text-xs text-neutral-100">Maia</span>
-                  <span className="mt-1 block text-[10px] leading-4 text-neutral-500">Rating-conditioned Maia throughout the game.</span>
+                  <span className="mt-1 block text-[10px] leading-4 text-neutral-500">Maia at a fixed rating, all game.</span>
                 </Card>
                 <Card as="label" className={`cursor-pointer p-3 transition ${displayedMode === "mimic" ? "border-violet-300/40 bg-violet-300/10" : "hover:border-white/25"} ${!canMimic ? "cursor-not-allowed opacity-50" : ""}`}>
                   <input className="sr-only" type="radio" name="spar-mode" value="mimic" checked={displayedMode === "mimic"} onChange={() => { setUserChoseMode(true); setSparMode("mimic"); }} disabled={!canMimic} />
                   <span className="block text-xs text-neutral-100">Mimic {opponentUsername ? opponentUsername : "opponent"}</span>
                   <span className="mt-1 block text-[10px] leading-4 text-neutral-500">
-                    {tier?.tier === 1 && "Plays this opponent's actual opening moves from their game history, then continues as rating-conditioned Maia."}
-                    {tier?.tier === 2 && "Plays this opponent's actual opening moves from their game history, then continues as rating-conditioned Maia."}
+                    {tier?.tier === 1 && "Replays this opponent's real opening moves from their history, then finishes as rating-conditioned Maia."}
+                    {tier?.tier === 2 && "Replays this opponent's real opening moves from their history, then finishes as rating-conditioned Maia."}
                     {(!tier || tier.tier === 3) && "Not enough matchup data to enable mimic yet."}
                   </span>
                 </Card>
@@ -451,7 +451,7 @@ export default function PositionSpar({
       ) : (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <div><p className="text-sm text-neutral-100">Sparring from this position</p><p className="mt-1 text-xs text-neutral-500">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `Mimics ${opponentUsername}'s opening history, then uses rating-conditioned Maia` : "Maia uses rating-conditioned play"}.</p>
+            <div><p className="text-sm text-neutral-100">Sparring from this position</p><p className="mt-1 text-xs text-neutral-500">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `replays ${opponentUsername}'s opening, then plays rating-conditioned Maia` : "Maia plays a typical game at its rating"}.</p>
               {activeSparMode === "mimic" && opponentUsername && tier && tier.tier < 3
                 ? <Pill variant="accentSecondary" className="mt-2">Opening-tree mimic: {opponentUsername}{modeledGameCount > 0 ? ` · ${modeledGameCount} games` : " · opening history active"}</Pill>
                 : <Pill className="mt-2">Base Maia</Pill>}
@@ -485,7 +485,7 @@ export default function PositionSpar({
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
               <h2 id="position-spar-title" className="text-base font-medium text-white">Spar from this position</h2>
-              <p className="mt-1 text-xs text-neutral-400">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `Mimics ${opponentUsername}'s opening history, then uses rating-conditioned Maia` : "Maia uses rating-conditioned play"}.</p>
+              <p className="mt-1 text-xs text-neutral-400">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `replays ${opponentUsername}'s opening, then plays rating-conditioned Maia` : "Maia plays a typical game at its rating"}.</p>
               {activeSparMode === "mimic" && opponentUsername && tier && tier.tier < 3
                 ? <Pill variant="accentSecondary" className="mt-2">Opening-tree mimic: {opponentUsername}{modeledGameCount > 0 ? ` · ${modeledGameCount} games` : " · opening history active"}</Pill>
                 : <Pill className="mt-2">Base Maia</Pill>}
@@ -529,11 +529,11 @@ export default function PositionSpar({
       ) : open && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[1000] overflow-y-auto bg-black/85 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeSpar(); }}>
           <div className="mx-auto flex min-h-full max-w-3xl items-center justify-center">
-            <Card as="section" role="dialog" aria-modal="true" aria-labelledby="position-spar-title" variant="muted" className="w-full bg-[#11110f] p-4 shadow-2xl sm:p-6">
+            <Card as="section" role="dialog" aria-modal="true" aria-labelledby="position-spar-title" variant="muted" className="w-full bg-[#11110f] p-4 sm:p-6">
               <div className="mb-4 flex items-start justify-between gap-4">
                 <div>
                   <h2 id="position-spar-title" className="text-base font-medium text-white">Spar from this position</h2>
-                  <p className="mt-1 text-xs text-neutral-400">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `Mimics ${opponentUsername}'s opening history, then uses rating-conditioned Maia` : "Maia uses rating-conditioned play"}.</p>
+                  <p className="mt-1 text-xs text-neutral-400">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `replays ${opponentUsername}'s opening, then plays rating-conditioned Maia` : "Maia plays a typical game at its rating"}.</p>
                 </div>
             <Button type="button" onClick={closeSpar}>Close</Button>
               </div>

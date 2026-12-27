@@ -139,9 +139,9 @@ assert(checkCausality(outsideRecovery, 0, "white").heldToEnd,
 
 const timedFeature = feature(0, "white", { timeSpentSec: 0.1, likelyPremove: true, isForcing: true });
 const timedFlags = flagMoves([timedFeature, feature(1, "black")], profile, weaknesses, unrecovered, "white");
-assert(timedFlags.length === 1 && timedFlags[0].timeRatio === 1 &&
-  timedFlags[0].phaseAvgSec === 0 && timedFlags[0].styleDeviationScore === 0,
-  "clock speed is display-only: premove timing does not change eligibility or add a timing bonus");
+assert(timedFlags.length === 1 && timedFlags[0].timeRatio === 0.01 &&
+  timedFlags[0].phaseAvgSec === 10 && timedFlags[0].styleDeviationScore === 0.99,
+  "clock speed is display-only: real timing is recorded but does not change eligibility");
 
 const noEvalLoss = flagMoves([feature(0, "white"), feature(1, "black")], profile, weaknesses,
   gameEval([point(0, 99, 0), point(1, 0, 0)]), "white");
@@ -164,5 +164,26 @@ const recoveryBeforeLaterFlags = flagMoves(
 assert(!recoveryBeforeLaterFlags.some((flag) => flag.flagType === "evaluation_cascade") &&
   recoveryBeforeLaterFlags.some((flag) => flag.flagType === "decision_error" && flag.ply === 4),
   "diagnostic limitation: a recovered early loss can consume a later qualifying cascade run");
+
+// A loss played from an already-lost position did not lose the game.
+const lostPosition = gameEval([point(0, -800, -900), point(1, 900, 900)]);
+assert(flagMoves([feature(0, "white"), feature(1, "black")], profile, weaknesses, lostPosition, "white").length === 0,
+  "a 100cp loss from an already-lost position is not flagged");
+const contestedPosition = gameEval([point(0, -300, -400), point(1, 400, 400)]);
+assert(flagMoves([feature(0, "white"), feature(1, "black")], profile, weaknesses, contestedPosition, "white").length === 1,
+  "the same loss from a contested position is still flagged");
+
+// Back-to-back own-move losses below the cascade total are one collapse.
+const adjacentCollapse = gameEval([
+  point(0, 300, 180), point(1, -180, -180),
+  point(2, 180, 60), point(3, -60, -60),
+]);
+const adjacentFlags = flagMoves(
+  [feature(0, "white"), feature(1, "black"), feature(2, "white"), feature(3, "black")],
+  profile, weaknesses, adjacentCollapse, "white",
+);
+assert(adjacentFlags.filter((flag) => flag.flagType === "decision_error").length === 1 &&
+  adjacentFlags[0].ply === 0,
+  "consecutive own-move losses collapse into a single flag");
 
 console.log("All flag-engine checks passed.");

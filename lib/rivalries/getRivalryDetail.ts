@@ -4,6 +4,7 @@ import { getOpponentSquareBias } from "./getOpponentSquareBias";
 import { getOpeningsData } from "@/lib/openings/getOpeningsData";
 import { getEffectiveRatingSignal } from "@/lib/opponent/effectiveRating";
 import { findWorstFlaggedMove } from "@/lib/flags/findWorstFlaggedMove";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 export interface RivalryDetail {
   opponentUsername: string;
@@ -17,9 +18,10 @@ export interface RivalryDetail {
   effectiveRatingFires: boolean;
 }
 
-export async function getRivalryDetail(userId: string, opponentUsername: string): Promise<RivalryDetail | null> {
+export async function getRivalryDetail(userId: string, opponentUsername: string, source: SourceFilter = "all"): Promise<RivalryDetail | null> {
+  const sourceWhere = gameSourceWhere(source);
   const games = await prisma.game.findMany({
-    where: { userId, opponentUsername: { equals: opponentUsername, mode: "insensitive" } },
+    where: { userId, ...sourceWhere, opponentUsername: { equals: opponentUsername, mode: "insensitive" } },
     orderBy: [{ lichessCreatedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     select: { result: true },
   });
@@ -39,10 +41,10 @@ export async function getRivalryDetail(userId: string, opponentUsername: string)
   }
 
   const [{ squareBias, sampleSize }, openings, effectiveRating, dangerMove] = await Promise.all([
-    getOpponentSquareBias(userId, opponentUsername),
-    getOpeningsData(userId, opponentUsername),
-    getEffectiveRatingSignal(userId, opponentUsername),
-    findWorstFlaggedMove({ userId, opponentUsername: { equals: opponentUsername, mode: "insensitive" } }),
+    getOpponentSquareBias(userId, opponentUsername, source),
+    getOpeningsData(userId, opponentUsername, source),
+    getEffectiveRatingSignal(userId, opponentUsername, source),
+    findWorstFlaggedMove({ userId, ...sourceWhere, opponentUsername: { equals: opponentUsername, mode: "insensitive" } }),
   ]);
   return {
     opponentUsername,

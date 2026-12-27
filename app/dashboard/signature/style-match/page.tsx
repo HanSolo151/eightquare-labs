@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
+import { gameSourceWhere } from "@/lib/dashboard/sourceFilter";
+import { resolveSourceFilter } from "@/lib/dashboard/sourceFilter.server";
 import { isStyleVector, PHASES, type MatchPhase, type PhaseVectorCalibration, type StyleVector, type VectorCalibration } from "@/lib/matching/vectorSchema";
 import StyleMatchAnalysis, { type StyleMatchGame } from "@/components/dashboard/StyleMatchAnalysis";
 import type { EvalPoint } from "@/types";
@@ -32,17 +34,19 @@ function readEvalPoints(value: unknown): EvalPoint[] {
   });
 }
 
-export default function SignatureStyleMatchPage(props: { searchParams: Promise<{ page?: string }> }) {
+export default function SignatureStyleMatchPage(props: { searchParams: Promise<{ page?: string; source?: string | string[] }> }) {
   return <Suspense fallback={<DashboardPageFallback />}><SignatureStyleMatchPageContent {...props} /></Suspense>;
 }
 
-async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: Promise<{ page?: string; source?: string | string[] }> }) {
   const [session, query] = await Promise.all([auth(), searchParams]);
   const userId = getSessionUserId(session);
   if (!userId) redirect("/login");
   const requestedPage = query.page && /^\d+$/.test(query.page) ? Math.max(1, Number(query.page)) : 1;
+  const source = await resolveSourceFilter(query.source);
+  const sourceWhere = gameSourceWhere(source);
   const [totalStyleMatchGames, profileRows, calibrationRows] = await Promise.all([
-    prisma.game.count({ where: { userId, result: "win" } }),
+    prisma.game.count({ where: { userId, ...sourceWhere, result: "win" } }),
     prisma.bigshotPhaseProfile.findMany({
       include: { bigshot: { select: { name: true } } },
       orderBy: [{ bigshot: { name: "asc" } }, { phase: "asc" }],
@@ -52,7 +56,7 @@ async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: 
   const pages = Math.max(1, Math.ceil(totalStyleMatchGames / PAGE_SIZE));
   const page = Math.min(requestedPage, pages);
   const gameRows = await prisma.game.findMany({
-    where: { userId, result: "win" },
+    where: { userId, ...sourceWhere, result: "win" },
     orderBy: [{ lichessCreatedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     skip: (page - 1) * PAGE_SIZE,
     take: PAGE_SIZE,
@@ -104,13 +108,13 @@ async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: 
   const profileReady = profiles.length === 90 && calibration !== null;
 
   return <div className="space-y-7 pb-12">
-    <PageHeader eyebrow="Style analysis" title="Style Match" description="Choose a win to compare your opening, middlegame, and endgame style with the 30-player library. This view is wins-only; the comparison runs in your browser using saved moves and evaluation." aside={<span className="text-xs tabular-nums text-neutral-400">{totalStyleMatchGames.toLocaleString()} saved winning games</span>} />
+    <PageHeader eyebrow="Progress / style" title="Style Match" description="Explore which historic players share patterns with one of your wins, across the opening, middlegame, and endgame." aside={<span className="text-xs tabular-nums text-neutral-400">{totalStyleMatchGames.toLocaleString()} saved wins</span>} />
 
     {!profileReady && <Card role="status" className="border-amber-300/20 bg-amber-300/[0.04] text-xs text-amber-100">The style library is not available right now.</Card>}
     {totalStyleMatchGames === 0 ? <Card variant="dashed" className="px-6 py-12 text-center">
       <p className="text-lg">No wins in your archive yet</p>
-      <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-500">Sync your Lichess games from the Dossier. New wins will appear here as they are saved.</p>
-      <Button href="/dashboard/signature" variant="primary" className="mt-5">Open Signature →</Button>
+      <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-500">Save a few wins to your archive and they&apos;ll be ready to explore here.</p>
+      <Button href="/dashboard/games" variant="primary" className="mt-5">Open your games →</Button>
     </Card> : <>
       <StyleMatchAnalysis games={games} profiles={profiles} calibration={profileReady ? calibration : null} />
       {pages > 1 && <nav aria-label="Win pages" className="flex items-center justify-between border-t border-white/10 pt-4 text-sm">

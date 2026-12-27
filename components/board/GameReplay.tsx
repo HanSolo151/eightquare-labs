@@ -7,10 +7,11 @@ import PositionSpar from "./PositionSpar";
 import ChessgroundBoard from "./ChessgroundBoard";
 import ComparePanel from "./ComparePanel";
 import LiveGameContext from "./LiveGameContext";
+import { useMaiaWorker } from "@/lib/maia/useMaiaWorker";
+import { rerankMoves } from "@/lib/maia/rerank";
 import type { EvalPoint } from "@/types";
 import Button from "@/components/ui/Button";
 import Toggle from "@/components/ui/Toggle";
-import Pill from "@/components/ui/Pill";
 import Card from "@/components/ui/Card";
 
 interface ReplayFlag {
@@ -25,8 +26,10 @@ interface ReplayFlag {
   explanation: string;
   timeSpentSec: number;
   phaseAvgSec: number;
+  timeRatio: number;
   gamePhase: string;
   patternDescription: string | null;
+  findability?: { rank: number | null; probability: number; model?: string } | null;
 }
 
 export default function GameReplay({
@@ -72,6 +75,9 @@ export default function GameReplay({
   }, [initialFen, moves, pgn]);
   const [ply, setPly] = useState(() => Math.max(0, Math.min(replayMoves.length, initialPly)));
   const [activeMode, setActiveMode] = useState<"review" | "compare" | "spar">(autoStartSpar ? "spar" : "review");
+  const [flagFilter, setFlagFilter] = useState<FlagFilter>("all");
+  const { infer } = useMaiaWorker(true);
+  const [findabilityByPly, setFindabilityByPly] = useState<Map<number, { rank: number | null; probability: number }>>(new Map());
   const moveListRef = useRef<HTMLOListElement>(null);
   const highFlagRef = useRef<HTMLElement>(null);
   const highPulsesSeen = useRef(new Set<string>());
@@ -88,12 +94,73 @@ export default function GameReplay({
     }
     return { fen: chess.fen(), invalidPly: invalid };
   }, [initialFen, replayMoves, ply]);
-  const flagsByPly = useMemo(() => new Map(flags.map((flag) => [flag.ply, flag])), [flags]);
+  const visibleFlags = useMemo(() => flags.filter((flag) => {
+    if (flagFilter === "all") return true;
+    return flagFilter === "time" ? isTimePressureFlag(flag) : !isTimePressureFlag(flag);
+  }), [flags, flagFilter]);
+  const timeFlagCount = useMemo(() => flags.filter(isTimePressureFlag).length, [flags]);
+  const flagsByPly = useMemo(() => new Map(visibleFlags.map((flag) => [flag.ply, flag])), [visibleFlags]);
+  const bestMoveSanByPly = useMemo(() => {
+    const uciByPly = new Map(evalPoints.map((point) => [point.ply, point.bestMoveUci]));
+    const result = new Map<number, string>();
+    for (const flag of visibleFlags) {
+      const san = sanForUciAtPly(replayMoves, flag.ply, uciByPly.get(flag.ply) ?? null);
+      if (san) result.set(flag.ply, san);
+    }
+    return result;
+  }, [evalPoints, visibleFlags, replayMoves]);
   // A selected flag is a decision point: show the position before its move
   // so spar and its resolution marker refer to the same position.
   const currentFlag = flagsByPly.get(ply);
-  const flaggedPlies = useMemo(() => [...new Set(flags.map((flag) => flag.ply))].sort((a, b) => a - b), [flags]);
+  const currentFlagBestMove = currentFlag ? bestMoveSanByPly.get(currentFlag.ply) ?? null : null;
+  const flaggedPlies = useMemo(() => [...new Set(visibleFlags.map((flag) => flag.ply))].sort((a, b) => a - b), [visibleFlags]);
   const scrollFlagPly = currentFlag?.ply ?? flaggedPlies[0];
+  const currentFindability = currentFlag
+    ? currentFlag.findability ?? findabilityByPly.get(currentFlag.ply) ?? null
+    : null;
+
+  // Rating-level findability: for each flagged decision, ask what a Maia model
+  // at the players' ratings ranks the engine's best move. This is the "would
+  // someone at your level find this" check — display context, never a gate.
+  useEffect(() => {
+    const targets = visibleFlags.filter((flag) => flag.flagType === "decision_error" && !flag.findability).slice(0, 10);
+    const uciByPly = new Map(evalPoints.map((point) => [point.ply, point.bestMoveUci]));
+    const wanted = targets.filter((flag) => uciByPly.get(flag.ply));
+    let active = true;
+    const wantedPlies = new Set(wanted.map((flag) => flag.ply));
+    const maxPly = Math.max(...wantedPlies);
+    const fenByPly = new Map<number, string>();
+    const chess = new Chess(initialFen);
+    for (let index = 0; index <= maxPly && index <= replayMoves.length; index++) {
+      if (wantedPlies.has(index)) fenByPly.set(index, chess.fen());
+      if (index < replayMoves.length) {
+        try { chess.move(replayMoves[index]); } catch { break; }
+      }
+    }
+    const neutralOpponent = {
+      username: "", gamesAnalyzed: 0, mostCommonOpenings: [], queenTradeRate: 0.5,
+      aggressionIndex: 0.5, avgRating: null, fetchedAt: 0,
+    };
+    void (async () => {
+      const results = new Map<number, { rank: number | null; probability: number }>();
+      for (const flag of wanted) {
+        const fenBefore = fenByPly.get(flag.ply);
+        const bestUci = uciByPly.get(flag.ply);
+        if (!fenBefore || !bestUci) continue;
+        try {
+          const inference = await infer(fenBefore, humanRating, maiaRating);
+          const reranked = await rerankMoves({ fen: fenBefore, logitsMaia: inference.logitsMaia, opponentFeatures: neutralOpponent });
+          const index = reranked.moves.findIndex((move) => move.uci === bestUci);
+          if (index >= 0) results.set(flag.ply, { rank: index + 1, probability: reranked.moves[index].adjustedProbability });
+        } catch {
+          // Maia unavailable for this position — the flag simply shows no badge.
+        }
+        if (!active) return;
+      }
+      if (active) setFindabilityByPly(results);
+    })();
+    return () => { active = false; };
+  }, [evalPoints, humanRating, infer, initialFen, maiaRating, replayMoves, visibleFlags]);
 
   useEffect(() => {
     if (scrollFlagPly === undefined || !moveListRef.current) return;
@@ -148,7 +215,7 @@ export default function GameReplay({
     <div className="grid gap-5 lg:h-[calc(100vh-12rem)] lg:min-h-[600px] lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.9fr)] lg:overflow-hidden">
       <section className="flex min-h-0 flex-col gap-4">
         {activeMode === "review" && <>
-          <div className="mx-auto w-full max-w-[560px] rounded-lg border border-white/10 bg-black/35 p-2">
+          <div className="mx-auto w-full max-w-[560px] rounded-xl border border-white/10 bg-black/35 p-2">
             <ChessgroundBoard fen={fen} orientation={playerColor} lastMove={lastMoveAtPly} />
           </div>
           <Card as="nav" aria-label="Game move navigation" className="mx-auto flex w-full max-w-[560px] items-center justify-between px-3 py-2">
@@ -189,17 +256,17 @@ export default function GameReplay({
       </section>
 
       <div className="min-h-0 space-y-4 lg:overflow-y-auto lg:pr-2">
-        <nav className="sticky top-0 z-20 rounded-lg bg-[#10100f]/95 backdrop-blur" aria-label="Review mode">
+        <nav className="sticky top-0 z-20 rounded-2xl bg-[#10100f]/95 backdrop-blur" aria-label="Review mode">
           <Toggle value={activeMode} options={[{ value: "review", label: "Review" }, { value: "compare", label: "Compare" }, { value: "spar", label: "Spar" }]} onChange={setActiveMode} ariaLabel="Game review mode" className="w-full justify-between" />
         </nav>
         <EvalBar evalPoints={evalPoints} ply={ply} playerColor={playerColor} />
-        {activeMode === "review" && <EvalTimeline moves={replayMoves} flags={flags} evalPoints={evalPoints} selectedPly={ply} onJump={setPly} />}
+        {activeMode === "review" && <EvalTimeline moves={replayMoves} flags={visibleFlags} evalPoints={evalPoints} selectedPly={ply} onJump={setPly} />}
         {(activeMode === "review" || activeMode === "spar") && <Card variant="muted">
           <div className="flex items-center justify-between gap-3">
             <div><p className="text-xs uppercase tracking-widest text-neutral-500">Move list</p><p className="mt-1 text-xs text-neutral-400">{activeMode === "spar" ? "Select a move to restart Spar from before that move." : "Flagged moves open before the decision so you can play that position."}</p></div>
             <div className="flex items-center gap-1.5">
               <Button type="button" variant="ghost" onClick={() => jumpToAdjacentFlag(-1)} disabled={!canGoToPreviousFlag} aria-label="Previous flagged position" title="Previous flagged position">←</Button>
-              <Button type="button" variant="ghost" onClick={jumpToFirstFlag} disabled={flaggedPlies.length === 0}>{flags.length} flags</Button>
+              <Button type="button" variant="ghost" onClick={jumpToFirstFlag} disabled={flaggedPlies.length === 0}>{visibleFlags.length} positions to explore</Button>
               <Button type="button" variant="ghost" onClick={() => jumpToAdjacentFlag(1)} disabled={!canGoToNextFlag} aria-label="Next flagged position" title="Next flagged position">→</Button>
             </div>
           </div>
@@ -219,18 +286,40 @@ export default function GameReplay({
           </ol>}
         </Card>}
 
+        {flags.length > 0 && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Flag filter">
+          {([
+            ["all", `All ${flags.length}`],
+            ["positional", `Positional ${flags.length - timeFlagCount}`],
+            ["time", `Time pressure ${timeFlagCount}`],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={flagFilter === id} onClick={() => setFlagFilter(id)}
+              className={`rounded-full border px-3 py-1 text-[11px] transition-colors ${flagFilter === id ? "border-white/25 bg-white/10 text-white" : "border-transparent text-neutral-500 hover:border-white/10 hover:text-neutral-200"}`}>
+              {label}
+            </button>
+          ))}
+        </div>}
         {currentFlag ? <Card className={`${currentFlag.severity === "high" ? "border-rose-300/20 bg-rose-300/[0.04]" : currentFlag.severity === "medium" ? "border-amber-200/15 bg-amber-200/[0.04]" : "border-sky-200/15 bg-sky-200/[0.03]"}`}>
           <section ref={highFlagRef}>
-          <p className={`text-[10px] uppercase tracking-widest ${currentFlag.severity === "high" ? "text-rose-200/80" : currentFlag.severity === "medium" ? "text-amber-100/70" : "text-sky-100/70"}`}>Flagged move · {currentFlag.severity}</p>
+          <p className={`text-[10px] uppercase tracking-widest ${currentFlag.severity === "high" ? "text-rose-200/80" : currentFlag.severity === "medium" ? "text-amber-100/70" : "text-sky-100/70"}`}>{currentFlag.severity === "high" ? "A key turning point" : currentFlag.severity === "medium" ? "Worth a closer look" : "An interesting position"}</p>
           <h2 className="mt-2 text-lg font-semibold">Move {Math.floor(currentFlag.ply / 2) + 1}: {currentFlag.san}</h2>
-          <p className={`mt-1 text-xs capitalize ${currentFlag.severity === "high" ? "text-rose-100" : currentFlag.severity === "medium" ? "text-amber-100" : "text-sky-100"}`}>{currentFlag.severity} · {currentFlag.cpLoss === null ? "forced-mate evaluation" : `−${(currentFlag.cpLoss / 100).toFixed(1)} eval swing`}{currentFlag.evalConfidence === "degraded" || currentFlag.evalConfidence === "degraded_mate_only" ? " · lower-depth estimate; review with caution" : ""}</p>
+          <p className={`mt-1 text-xs capitalize ${currentFlag.severity === "high" ? "text-rose-100" : currentFlag.severity === "medium" ? "text-amber-100" : "text-sky-100"}`}>{currentFlag.cpLoss === null ? "Engine line: forced mate" : `Engine evaluation changed by ${(currentFlag.cpLoss / 100).toFixed(1)} pawns`}{currentFlag.evalConfidence === "degraded" || currentFlag.evalConfidence === "degraded_mate_only" ? " · lower-depth estimate; explore with care" : ""}</p>
           <p className="mt-2 text-xs leading-5 text-neutral-400">{currentFlag.explanation}</p>
+          {currentFlagBestMove && <p className="mt-2 text-xs leading-5 text-neutral-300">A stronger try here: <span className="font-mono text-neutral-100">{currentFlagBestMove}</span></p>}
+          {isTimePressureFlag(currentFlag) && <p className="mt-2 text-xs leading-5 text-amber-200/90">Played in {currentFlag.timeSpentSec.toFixed(0)}s — about {currentFlag.timeRatio.toFixed(2)}× your usual {currentFlag.phaseAvgSec > 0 ? `~${currentFlag.phaseAvgSec.toFixed(0)}s` : "think time"} in this phase. Worth a second look at what else was there.</p>}
+          {currentFindability && <p className="mt-2 text-xs leading-5 text-neutral-400">
+            {currentFindability.rank === 1
+              ? "Maia's own pick here — clearly within reach at your level."
+              : currentFindability.rank !== null && currentFindability.rank <= 3
+                ? `Maia ranks it #${currentFindability.rank} at your level — findable, but not the automatic try.`
+                : `Maia ranks it #${currentFindability.rank ?? "deep"} — a deep engine resource, hard to expect at your level.`}
+            <span className="text-neutral-600"> {(currentFindability.probability * 100).toFixed(0)}% model weight</span>
+          </p>}
           {currentFlag.timeSpentSec > 0 && currentFlag.phaseAvgSec > 0 && <LiveGameContext phase={currentFlag.gamePhase} timeSpentSec={currentFlag.timeSpentSec} phaseAvgSec={currentFlag.phaseAvgSec} opponentUsername={opponentUsername} />}
           {currentFlag.patternDescription && <p className="mt-2 text-xs leading-5 text-neutral-300">This matches a recurring weakness: <strong>{currentFlag.patternDescription}</strong>.</p>}
           {activeMode === "review" && <Button type="button" variant="primary" size="md" onClick={() => setActiveMode("compare")} className="mt-4">Compare moves →</Button>}
           </section>
         </Card> : activeMode === "spar" ? <Card className="text-xs text-neutral-400">Spar starts from the saved position at {ply} / {replayMoves.length} ply. Choose any move above to change the starting point.</Card> : <Card className="text-xs text-neutral-500">{ply === 0 ? "Starting position" : "No stored flag for this move."}</Card>}
-        {activeMode !== "spar" && <p className="text-[10px] leading-5 text-neutral-600">This replay uses your saved game record and analysis. It does not fetch the game from Lichess.</p>}
+        {activeMode !== "spar" && <p className="text-[10px] leading-5 text-neutral-600">Built from your saved game and analysis — nothing fetched from Lichess.</p>}
       </div>
     </div>
   );
@@ -266,7 +355,7 @@ function EvalTimeline({ moves, flags, evalPoints, selectedPly, onJump }: {
     <div className="mb-1 flex items-center justify-between text-[10px] uppercase tracking-widest text-neutral-500">
       <span>White advantage</span><span>{evalPoints.length ? `${plotted.length} eval points` : "Evaluation unavailable"}</span>
     </div>
-    <div className="relative h-14 overflow-hidden rounded-lg border border-white/[0.06] bg-black/30">
+    <div className="relative h-14 overflow-hidden rounded-full border border-white/[0.06] bg-black/30">
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
         <line x1="0" y1="50" x2="1000" y2="50" stroke="rgba(255,255,255,.12)" strokeDasharray="4 8" />
         {points && <polyline points={points} fill="none" stroke="#d4d4d8" strokeWidth="3" vectorEffect="non-scaling-stroke" />}
@@ -274,7 +363,7 @@ function EvalTimeline({ moves, flags, evalPoints, selectedPly, onJump }: {
       {uniqueFlags.map((flag) => <Button key={`${flag.ply}-${flag.flagType}`} type="button" variant="ghost" onClick={() => onJump(flag.ply)}
         aria-label={`Jump to move ${Math.floor(flag.ply / 2) + 1}, ${flag.san}, ${flag.severity} flag`}
         title={`Move ${Math.floor(flag.ply / 2) + 1} · ${flag.san} · ${flag.severity}`}
-        className="!absolute !inset-y-0 !z-10 !h-auto !min-h-0 !w-1 !min-w-0 !-translate-x-1/2 !rounded-lg !border-0 !p-0 !shadow-none"
+        className="!absolute !inset-y-0 !z-10 !h-auto !min-h-0 !w-1 !min-w-0 !-translate-x-1/2 !rounded-full !border-0 !p-0 !shadow-none"
         style={{ left: `${moves.length <= 1 ? 0 : flag.ply / (moves.length - 1) * 100}%`, width: selectedPly === flag.ply ? "0.375rem" : "0.25rem", backgroundColor: flag.severity === "high" ? "#fb7185" : flag.severity === "medium" ? "#fcd34d" : "#a3a3a3", opacity: selectedPly === flag.ply ? 1 : 0.8, boxShadow: selectedPly === flag.ply ? "0 0 8px rgba(251,191,36,.8)" : undefined }} />)}
       {selectedPly < moves.length && <span aria-hidden="true" className="absolute inset-y-0 z-[5] w-px bg-white/70" style={{ left: `${moves.length <= 1 ? 0 : selectedPly / (moves.length - 1) * 100}%` }} />}
     </div>
@@ -300,7 +389,7 @@ function EvalBar({ evalPoints, ply, playerColor }: {
       <span>{cp === null ? "Evaluation unavailable" : `${cp > 0 ? "+" : ""}${(cp / 100).toFixed(2)} pawns for you`}</span>
       <span>Better for you</span>
     </div>
-    <div className="relative mt-2 h-2 rounded-lg bg-gradient-to-r from-rose-900 via-neutral-700 to-emerald-800">
+    <div className="relative mt-2 h-2 rounded-full bg-gradient-to-r from-rose-900 via-neutral-700 to-emerald-800">
       <span className="absolute -top-1 h-4 w-0.5 bg-white shadow" style={{ left: `${marker}%` }} />
     </div>
   </Card>;
@@ -316,6 +405,31 @@ function lastMove(moves: string[], ply: number, initialFen?: string): [Key, Key]
     return move ? [move.from, move.to] : undefined;
   } catch {
     return undefined;
+  }
+}
+
+type FlagFilter = "all" | "positional" | "time";
+const TIME_PRESSURE_RATIO = 0.5;
+
+function isTimePressureFlag(flag: ReplayFlag): boolean {
+  return Number.isFinite(flag.timeRatio) && flag.timeRatio < TIME_PRESSURE_RATIO;
+}
+
+function sanForUciAtPly(moves: string[], ply: number, uci: string | null): string | null {
+  if (!uci || uci.length < 4) return null;
+  const chess = new Chess();
+  for (let index = 0; index < ply; index++) {
+    try {
+      if (!chess.move(moves[index])) return null;
+    } catch {
+      return null;
+    }
+  }
+  try {
+    const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined });
+    return move ? move.san : null;
+  } catch {
+    return null;
   }
 }
 

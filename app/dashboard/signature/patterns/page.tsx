@@ -7,26 +7,28 @@ import BlindSpotsExplorer from "@/components/dashboard/BlindSpotsExplorer";
 import PageHeader from "@/components/ui/PageHeader";
 import PatternProgress from "@/components/dashboard/PatternProgress";
 import { getPatternProgressDeltas } from "@/lib/dashboard/getSignatureSignals";
+import { resolveSourceFilter } from "@/lib/dashboard/sourceFilter.server";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
 import Card from "@/components/ui/Card";
 import Pill from "@/components/ui/Pill";
 
-export default function SignaturePatternsPage() {
-  return <Suspense fallback={<DashboardPageFallback />}><PatternsPageContent /></Suspense>;
+export default function SignaturePatternsPage({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
+  return <Suspense fallback={<DashboardPageFallback />}><PatternsPageContent searchParams={searchParams} /></Suspense>;
 }
 
-async function PatternsPageContent() {
-  const session = await auth();
+async function PatternsPageContent({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
+  const [query, session] = await Promise.all([searchParams, auth()]);
   const userId = getSessionUserId(session);
   if (!userId) return <EmptyState />;
+  const source = await resolveSourceFilter(query.source);
   const [data, patternProgress] = await Promise.all([
-    getPatternsData(userId),
-    getPatternProgressDeltas(userId),
+    getPatternsData(userId, source),
+    getPatternProgressDeltas(userId, source),
   ]);
 
   return (
     <div className="space-y-7 pb-12">
-      <PageHeader eyebrow="Spatial and recurring signals" title="Blind Spots" description="Explore where flagged moves cluster, how they vary by phase and severity, and which recurring patterns have evidence in your saved games." aside={<div className="text-xs text-neutral-400"><span className="text-white">{data.meta.gamesEvaluated}</span> / {data.meta.gamesFetched} evaluated · weakness profile <span className="capitalize">{data.meta.confidence}</span> confidence</div>} />
+      <PageHeader eyebrow="Progress / patterns" title="Patterns in your games" description="Explore recurring positions and board regions that can suggest a useful next thing to practice. These are clues from engine analysis, not a verdict on your play." aside={<div className="text-xs text-neutral-400"><span className="text-white">{data.meta.gamesEvaluated}</span> / {data.meta.gamesFetched} evaluated · signal confidence <span className="capitalize">{data.meta.confidence}</span></div>} />
 
       <BlindSpotsExplorer bias={data.bias} heatmap={data.heatmap} />
 
@@ -34,8 +36,8 @@ async function PatternsPageContent() {
 
       <div className="grid gap-7 border-t border-white/10 pt-6 xl:grid-cols-[1.1fr_0.9fr]">
         <Card as="section" className="p-5">
-          <SectionTitle eyebrow="Phase level signals" title="Unrecovered eval losses" detail="Repeated large evaluation losses grouped by game phase; these are not tactical motif detections." />
-          {data.weaknessPatterns.length === 0 ? <Empty>No repeated weakness patterns have been persisted yet.</Empty> : <ol className="mt-4 divide-y divide-white/[0.07] border-t border-white/[0.07]">
+          <SectionTitle eyebrow="Ideas by phase" title="Positions worth a second look" detail="Moves where the engine score changed significantly, grouped by phase. A marker is a place to get curious, not a verdict." />
+          {data.weaknessPatterns.length === 0 ? <Empty>No recurring patterns have emerged yet. More analyzed games will help the picture take shape.</Empty> : <ol className="mt-4 divide-y divide-white/[0.07] border-t border-white/[0.07]">
             {data.weaknessPatterns.map((pattern) => {
               const gamesHref = weaknessPatternGamesHref(pattern.occurrences);
               return <li key={pattern.id} className="py-4">
@@ -54,7 +56,7 @@ async function PatternsPageContent() {
         </Card>
 
         <Card as="section" className="p-5">
-          <SectionTitle eyebrow="Spatial tendencies" title="Board bias" detail="Square-level move and flag records aggregated by rank, file, and diagonal." />
+          <SectionTitle eyebrow="Spatial tendencies" title="Your board map" detail="See where engine-marked moves have appeared across squares, ranks, files, and diagonals." />
           {data.bias.meetsThreshold ? <div className="mt-5 border-t border-white/[0.07] pt-4">
             <p className="text-sm text-neutral-200">Computed from {data.bias.sampleSize} flagged moves</p>
             {data.bias.caption && <p className="mt-2 text-xs leading-5 text-neutral-400">{data.bias.caption}</p>}
@@ -70,8 +72,8 @@ async function PatternsPageContent() {
                 </div>
               ))}
             </div>
-          </div> : <Empty>{`Not enough flagged moves yet: sample ${data.bias.sampleSize} of 20 required. Sync and evaluate more games to build a stable board-bias profile.`}</Empty>}
-          <Link href="/dashboard/games" className="mt-5 inline-flex text-xs text-emerald-300 hover:text-emerald-200">Explore the game archive <span aria-hidden="true" className="ml-2">→</span></Link>
+          </div> : <Empty>{`Your board map is still taking shape: ${data.bias.sampleSize} of 20 useful positions so far. Bring in more games to see steadier patterns.`}</Empty>}
+          <Link href="/dashboard/games" className="mt-5 inline-flex text-xs text-amber-200 hover:text-amber-100">Explore the game archive <span aria-hidden="true" className="ml-2">→</span></Link>
         </Card>
       </div>
     </div>
@@ -79,7 +81,7 @@ async function PatternsPageContent() {
 }
 
 function SectionTitle({ eyebrow, title, detail }: { eyebrow: string; title: string; detail: string }) {
-  return <div><p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">{eyebrow}</p><h2 className="mt-2 text-lg font-medium">{title}</h2><p className="mt-1 text-xs leading-5 text-neutral-500">{detail}</p></div>;
+  return <div><p className="text-[10px] uppercase tracking-[0.2em] text-neutral-500">{eyebrow}</p><h2 className="mt-2 text-lg font-medium">{title}</h2><p className="mt-1 text-xs leading-5 text-neutral-500">{detail}</p></div>;
 }
 
 function Empty({ children }: { children: string }) {

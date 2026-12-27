@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 const MIN_GAMES_FOR_EFFECTIVE_RATING = 3;
 
@@ -8,7 +9,7 @@ export interface EffectiveRatingSignal {
   avgRating: number | null;
 }
 
-export async function getEffectiveRatingSignals(userId: string, opponentUsernames: string[]): Promise<Map<string, EffectiveRatingSignal>> {
+export async function getEffectiveRatingSignals(userId: string, opponentUsernames: string[], source: SourceFilter = "all"): Promise<Map<string, EffectiveRatingSignal>> {
   const normalized = [...new Set(opponentUsernames.map((name) => name.trim().toLowerCase()).filter(Boolean))];
   const result = new Map<string, EffectiveRatingSignal>(normalized.map((name) => [name, { fires: false, gamesCount: 0, avgRating: null }]));
   if (normalized.length === 0) return result;
@@ -16,6 +17,7 @@ export async function getEffectiveRatingSignals(userId: string, opponentUsername
   const games = await prisma.game.findMany({
     where: {
       userId,
+      ...gameSourceWhere(source),
       OR: normalized.map((name) => ({ opponentUsername: { equals: name, mode: "insensitive" as const } })),
     },
     select: { opponentUsername: true, opponentRating: true },
@@ -40,9 +42,9 @@ export async function getEffectiveRatingSignals(userId: string, opponentUsername
   return result;
 }
 
-export async function getEffectiveRatingSignal(userId: string, opponentUsername: string): Promise<EffectiveRatingSignal> {
+export async function getEffectiveRatingSignal(userId: string, opponentUsername: string, source: SourceFilter = "all"): Promise<EffectiveRatingSignal> {
   const key = opponentUsername.trim().toLowerCase();
-  return (await getEffectiveRatingSignals(userId, [opponentUsername])).get(key) ?? {
+  return (await getEffectiveRatingSignals(userId, [opponentUsername], source)).get(key) ?? {
     fires: false, gamesCount: 0, avgRating: null,
   };
 }

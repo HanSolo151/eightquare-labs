@@ -19,6 +19,22 @@ const CASCADE_MAX_LENGTH = 4;
 const CASCADE_PER_MOVE_MIN_CP_LOSS = 50;
 const CASCADE_TOTAL_MIN_CP_LOSS = 250;
 
+// A move played from an already-lost position did not lose the game — the
+// game was lost earlier. Flagging it adds noise, not signal.
+const LOST_POSITION_CP = -400;
+
+function preMoveScore(evalPoint: EvalPoint): number | null {
+  if (evalPoint.cpBefore !== null) return evalPoint.cpBefore;
+  if (evalPoint.mateBefore !== null) return evalPoint.mateBefore > 0 ? 100_000 : -100_000;
+  return null;
+}
+
+function isAlreadyLost(evalPoint: EvalPoint | undefined): boolean {
+  if (!evalPoint) return false;
+  const score = preMoveScore(evalPoint);
+  return score !== null && score <= LOST_POSITION_CP;
+}
+
 export function flagMoves(
   moveFeatures: MoveFeature[],
   profile: PlayerProfile,
@@ -28,7 +44,6 @@ export function flagMoves(
 ): FlaggedMove[] {
   // Phase-only buckets are not specific enough to justify recurring-pattern labels.
   void weaknessProfile;
-  void profile;
   const individualFlags: FlaggedMove[] = [];
   const evalByPly = new Map(gameEval.points.map((p) => [p.ply, p]));
 
@@ -55,12 +70,18 @@ export function flagMoves(
 
     const causality = checkCausality(gameEval, move.ply, playerColor);
     if (!causality.heldToEnd) continue;
+    if (isAlreadyLost(evalPoint)) continue;
 
     // Timing is descriptive context, never an eligibility gate or a claim
     // about the player's mental state. A flagged move stays flaggable when
     // clocks are absent, the profile is sparse, or the move was very fast.
+    // The ratio is still recorded so the UI can mark rushed decisions.
+    const phaseAvgSec = profile.avgMoveTimeSecByPhase?.[move.gamePhase] ?? null;
+    const timeRatio = move.timeSpentSec !== null && phaseAvgSec !== null && phaseAvgSec > 0
+      ? move.timeSpentSec / phaseAvgSec
+      : 1;
     individualFlags.push(buildFlag(
-      move, 1, 0, cpLoss, causality, "decision_error", null, evalConfidence, mateBefore, mateAfter,
+      move, timeRatio, phaseAvgSec ?? 0, cpLoss, causality, "decision_error", null, evalConfidence, mateBefore, mateAfter,
     ));
   }
 
@@ -71,7 +92,24 @@ export function flagMoves(
   const standalone = individualFlags.filter((flag) => !cascadeRanges.some((range) =>
     flag.ply >= range.startPly && flag.ply <= range.startPly + range.sequenceLength * 2 - 2
   ));
-  return [...standalone, ...cascades].sort((a, b) => (b.cpLoss ?? 0) - (a.cpLoss ?? 0));
+  return [...dedupeAdjacentMoves(standalone), ...cascades].sort((a, b) => (b.cpLoss ?? 0) - (a.cpLoss ?? 0));
+}
+
+/**
+ * Two decision_error flags on consecutive own moves (2 plies apart) describe
+ * one collapse, not two mistakes — keep only the larger loss.
+ */
+function dedupeAdjacentMoves(flags: FlaggedMove[]): FlaggedMove[] {
+  const out: FlaggedMove[] = [];
+  for (const flag of [...flags].sort((a, b) => a.ply - b.ply)) {
+    const prev = out[out.length - 1];
+    if (prev && flag.flagType === "decision_error" && prev.flagType === "decision_error" && flag.ply - prev.ply === 2) {
+      if ((flag.cpLoss ?? 0) > (prev.cpLoss ?? 0)) out[out.length - 1] = flag;
+      continue;
+    }
+    out.push(flag);
+  }
+  return out;
 }
 
 /**
@@ -159,7 +197,7 @@ function detectTiltCascades(
       const firstMove = ownMoves[i];
       const lastMove = ownMoves[runEnd - 1];
       const causality = checkCausality(gameEval, firstMove.ply, playerColor);
-      if (causality.heldToEnd) {
+      if (causality.heldToEnd && !isAlreadyLost(evalByPly.get(firstMove.ply))) {
         flagged.push(
           buildCascadeFlag(lastMove, ownMoves[i].ply, runLength, Math.round(totalLoss), causality)
         );

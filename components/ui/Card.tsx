@@ -5,9 +5,9 @@ export type CardVariant = "default" | "muted" | "dashed";
 type CardElement = "article" | "div" | "section" | "header" | "label" | "nav" | "ol" | "ul";
 
 const variants: Record<CardVariant, string> = {
-  default: "border border-white/[0.14] bg-white/[0.045] shadow-[0_12px_32px_rgba(0,0,0,0.14)]",
-  muted: "border border-white/[0.12] bg-black/40",
-  dashed: "border border-dashed border-white/[0.16] bg-white/[0.015]",
+  default: "border border-white/10 bg-white/[0.04] backdrop-blur-md",
+  muted: "border border-white/[0.08] bg-white/[0.02]",
+  dashed: "border border-dashed border-white/[0.14]",
 };
 
 export default function Card({

@@ -24,10 +24,11 @@ import { emptyProfile, getProfile } from "@/lib/profile/profileCache";
 import { loadOpponentMimicProfiles } from "@/lib/profile/opponentMimicProfiles";
 import { emptyPieceActivityProfile, updatePieceActivityProfile } from "@/lib/profile/pieceActivityProfile";
 import { getPieceActivityProfile, savePieceActivityProfile } from "@/lib/profile/pieceActivityProfileCache";
-import type { PieceActivityProfile, OpeningTree } from "@/types";
+import type { OpeningTree } from "@/types";
  
 
 import { appendAttempt, loadAttempts } from "@/lib/attemptLog";
+import { useRouter } from "next/navigation";
 import AttemptSummary from "./AttemptSummary";
 import { clearLastUsername, loadLastUsername, saveLastUsername } from "@/lib/lastUsername";
 import {
@@ -125,6 +126,7 @@ export default function GamePanel({
   authenticatedUsername?: string | null;
   authenticatedUserId?: string | null;
 }) {
+  const router = useRouter();
   const [username, setUsername] = useState<string | null>(null);
   const [provider, setProvider] = useState<"lichess" | "chesscom">("lichess");
   const [chessUsername, setChessUsername] = useState("");
@@ -1026,6 +1028,14 @@ export default function GamePanel({
             </span>
           )}
         </div>
+        {!authenticatedUserId && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] px-3 py-2 text-xs text-neutral-300">
+            <span>Guest preview — analysis stays in this browser only.</span>
+            <Button type="button" variant="primary" onClick={() => router.push("/login")}>
+              Sign in to save your games and progress →
+            </Button>
+          </div>
+        )}
         <select
           value={gameIdx}
           onChange={(e) => {
@@ -1168,7 +1178,7 @@ export default function GamePanel({
 
       <div className="max-h-[480px] w-full shrink-0 overflow-y-auto xl:w-[320px]">
         <h3 className="mb-3 text-base font-medium text-neutral-100">Flagged moves ({visibleFlags.length})</h3>
-        {visibleFlags.length === 0 && <div className="text-sm text-neutral-500">Nothing flagged (or everything dismissed).</div>}
+        {visibleFlags.length === 0 && <div className="text-sm text-neutral-500">Nothing needs a closer look in this game. You can still replay any move and explore another line.</div>}
         {visibleFlags.map((flag) => (
           <VerdictCard 
             key={dismissalId(flag.gameId, flag.ply, flag.flagType)}

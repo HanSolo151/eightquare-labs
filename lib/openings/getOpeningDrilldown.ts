@@ -4,6 +4,7 @@ import { openingFenKey, OPENING_TREE_PLIES } from "@/lib/profile/openingTree";
 import { getEffectiveRatingSignals } from "@/lib/opponent/effectiveRating";
 import { findWorstFlaggedMove } from "@/lib/flags/findWorstFlaggedMove";
 import { getEffectiveRatingSignal } from "@/lib/opponent/effectiveRating";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 export interface DrilldownNode {
   resolutionTarget: { gameId: string; ply: number } | null;
@@ -28,9 +29,10 @@ export interface OpeningDrilldown {
 }
 
 /** Computes the signed-in player's first 14 plies for an ECO on demand. */
-export async function getOpeningDrilldown(userId: string, eco: string): Promise<OpeningDrilldown | null> {
+export async function getOpeningDrilldown(userId: string, eco: string, source: SourceFilter = "all"): Promise<OpeningDrilldown | null> {
+  const sourceWhere = gameSourceWhere(source);
   const games = await prisma.game.findMany({
-    where: { userId, openingEco: eco },
+    where: { userId, ...sourceWhere, openingEco: eco },
     select: {
       id: true, moves: true, playerColor: true, openingName: true,
       opponentUsername: true, opponentRating: true, playerRating: true,
@@ -38,7 +40,7 @@ export async function getOpeningDrilldown(userId: string, eco: string): Promise<
     },
   });
   if (games.length === 0) return null;
-  const effectiveRatings = await getEffectiveRatingSignals(userId, games.map((game) => game.opponentUsername));
+  const effectiveRatings = await getEffectiveRatingSignals(userId, games.map((game) => game.opponentUsername), source);
 
   type Aggregate = Omit<DrilldownNode, "occurrences" | "flaggedCount" | "avgCpLoss" | "resolutionTarget"> & {
     occurrences: number; flaggedPositions: Map<string, { gameId: string; ply: number; cpLoss: number; fenBefore: string }>;
@@ -96,9 +98,9 @@ export async function getOpeningDrilldown(userId: string, eco: string): Promise<
       effectiveRatingFires: entry.effectiveRatingFires,
     };
   }).sort((a, b) => a.ply - b.ply || b.flaggedCount - a.flaggedCount || a.san.localeCompare(b.san));
-  const worst = await findWorstFlaggedMove({ userId, openingEco: eco });
+  const worst = await findWorstFlaggedMove({ userId, ...sourceWhere, openingEco: eco });
   const worstEffectiveRating = worst
-    ? await getEffectiveRatingSignal(userId, worst.opponentUsername)
+    ? await getEffectiveRatingSignal(userId, worst.opponentUsername, source)
     : null;
   const dangerMove: DrilldownNode | null = worst ? {
     resolutionTarget: { gameId: worst.gameId, ply: worst.ply },

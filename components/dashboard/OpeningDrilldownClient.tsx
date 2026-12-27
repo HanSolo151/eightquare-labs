@@ -22,7 +22,7 @@ export function OpeningDrilldownClient({ nodes, initialNode }: { nodes: Drilldow
                 <Button type="button" onClick={() => setSelected(node)} aria-pressed={active} variant={active ? "primary" : "ghost"} className="w-full justify-start text-left">
                   <span className="font-mono">{Math.floor(node.ply / 2) + 1}{node.ply % 2 ? "…" : "."} {node.san}</span>
                   <span className="text-xs text-neutral-500">{node.occurrences}×</span>
-                  {node.flaggedCount > 0 && <Pill variant="negative">{node.flaggedCount} flagged · {Math.round(node.avgCpLoss ?? 0)} cp avg</Pill>}
+                  {node.flaggedCount > 0 && <Pill variant="negative">{node.flaggedCount} review markers · {Math.round(node.avgCpLoss ?? 0)} cp avg</Pill>}
                 </Button>
               </li>;
             })}

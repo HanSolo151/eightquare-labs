@@ -197,6 +197,12 @@ export interface FlaggedMove {
   // null for every flag that isn't flagType "tilt_cascade").
   cascadeMeta: { sequenceLength: number; depthCp: number; startPly: number } | null;
 
+  // Rating-level findability computed server-side by Maia at flag time:
+  // where the engine's best move ranks in a typical-rated-player's choice
+  // distribution. Null for cascades, mate-only flags without a best move,
+  // and flags persisted before this field existed.
+  findability?: { rank: number | null; probability: number; model?: string } | null;
+
   // How much to trust the evaluation backing this flag. Searches below depth
   // 16 are marked degraded. Partial games are rejected before flagging.
   evalConfidence: "full" | "mate_only" | "degraded" | "degraded_mate_only";

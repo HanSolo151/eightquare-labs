@@ -115,14 +115,14 @@ export default function ComparePanel({ fen, playedSan, playerColor, maiaRating, 
 
   return <section aria-label="Move comparison" className="space-y-4">
     <header>
-      <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Sliding Doors</p>
+      <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-500">Sliding Doors</p>
       <h2 className="mt-1 text-lg font-medium">What happened vs. alternatives</h2>
-      <p className="mt-1 text-xs leading-5 text-neutral-500">Stockfish is an engine recommendation. Maia predicts typical play at the displayed rating; it is not your opponent.</p>
+      <p className="mt-1 text-xs leading-5 text-neutral-500">Stockfish&apos;s best move vs what a typical player at that rating would try. Maia isn&apos;t your opponent — just a stand-in.</p>
     </header>
     {cpLoss !== null && <p className="text-xs text-amber-100">Saved analysis recorded {Math.round(cpLoss)} cp loss on the played move.</p>}
     {error && <p role="status" className="text-xs text-amber-200">{error}</p>}
     {!lines ? <p role="status" className="py-8 text-center text-sm text-neutral-400">Comparing Stockfish, Maia, and the played move…</p> : <>
-      <div className="relative h-8 rounded-lg border border-white/10 bg-gradient-to-r from-rose-950 via-neutral-800 to-emerald-950" aria-label="Resulting evaluation from your perspective">
+      <div className="relative h-8 rounded-full border border-white/10 bg-gradient-to-r from-rose-950 via-neutral-800 to-emerald-950" aria-label="Resulting evaluation from your perspective">
         <span className="absolute inset-y-0 left-1/2 w-px bg-white/40" />
         {lines.map((line) => {
           const left = marker(line);
@@ -135,7 +135,7 @@ export default function ComparePanel({ fen, playedSan, playerColor, maiaRating, 
           {line.fen ? <div className="mt-2"><ChessgroundBoard fen={line.fen} orientation={playerColor} /></div> : <p className="mt-2 grid aspect-square place-items-center text-xs text-neutral-600">Move unavailable</p>}
           <p className="mt-2 font-mono text-sm text-white">{line.san ?? "—"}</p>
           <p className="mt-1 text-[11px] text-neutral-500">{line.cpForPlayer === null ? "Evaluation unavailable" : `${line.cpForPlayer > 0 ? "+" : ""}${(line.cpForPlayer / 100).toFixed(2)} pawns for you`}</p>
-          {line.kind === "maia" && <p className="mt-1 text-[10px] text-pink-300/80">Behavior prediction, not engine analysis.</p>}
+          {line.kind === "maia" && <p className="mt-1 text-[10px] text-pink-300/80">Maia&apos;s guess, not engine analysis.</p>}
         </Card>)}
       </div>
     </>}

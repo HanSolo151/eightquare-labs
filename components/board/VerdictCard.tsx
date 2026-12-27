@@ -27,12 +27,12 @@ function formatSentence(flag: FlaggedMove): string {
 }
 
 const FLAG_TYPE_LABEL: Record<FlaggedMove["flagType"], string> = {
-  decision_error: "Unrecovered evaluation loss",
-  evaluation_cascade: "Multi-move evaluation loss",
-  collapse: "Fast-move collapse",
-  pattern_repeat: "Recurring weakness",
-  tilt_cascade: "Multi-move evaluation loss",
-  time_paradox: "Slow-move blunder",
+  decision_error: "A stronger move was available",
+  evaluation_cascade: "The position shifted over several moves",
+  collapse: "A fast sequence changed the position",
+  pattern_repeat: "A pattern to revisit",
+  tilt_cascade: "The position shifted over several moves",
+  time_paradox: "A long think before the position shifted",
 };
 
 export default function VerdictCard({
@@ -71,14 +71,14 @@ export default function VerdictCard({
       {opponentLabel && <div style={{ fontSize: 12, opacity: 0.8 }}>{opponentLabel}</div>}
       <div style={{ fontSize: 13, margin: "6px 0" }}>{formatSentence(flag)}</div>
       <div style={{ fontSize: 12, opacity: 0.8 }}>
-        {flag.cpLoss === null ? "Forced-mate evaluation" : `Eval loss: ${(flag.cpLoss / 100).toFixed(1)} pawns`}
+        {flag.cpLoss === null ? "Engine line: forced mate" : `Engine evaluation changed by ${(flag.cpLoss / 100).toFixed(1)} pawns`}
         {(flag.evalConfidence === "degraded" || flag.evalConfidence === "degraded_mate_only") && <> · lower-depth estimate; review with caution</>}
         {flag.timeSpentSec > 0 && <> · played in {flag.timeSpentSec.toFixed(1)}s</>}
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <Button type="button" onClick={onJump}>Jump to move</Button>
-        <Button type="button" onClick={onDismiss}>Dismiss</Button>
+        <Button type="button" onClick={onDismiss}>Hide this note</Button>
         {onReplay && (
           <Button type="button" onClick={onReplay}>Replay from here</Button>
         )}

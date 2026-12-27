@@ -2,6 +2,9 @@ import NextAuth from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/lib/auth.config";
 import { encryptOAuthToken } from "@/lib/auth/tokenEncryption";
+import { getSessionUserId } from "@/lib/auth/session";
+
+const USER_SELECT = { id: true, username: true, plan: true, email: true } as const;
 
 // Full config — Node runtime only (API routes, server components).
 // Extends the edge-safe authConfig with the DB-touching callbacks that
@@ -12,50 +15,119 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost : true,
   callbacks: {
     async signIn({ user, account }) {
-      // providerAccountId is Lichess's stable account id. Without a database
-      // adapter, Auth.js can generate a fresh user.id on each sign-in.
-      if (!account?.providerAccountId) return false;
+      if (account?.provider === "google") {
+        // Google/Email is the primary durable identity: email-keyed User row.
+        const email = user.email?.toLowerCase();
+        if (!email) return false;
+        const username = user.name ?? email.split("@")[0];
+        await prisma.user.upsert({
+          where: { email },
+          // Don't clobber username on re-login: legacy Lichess users keep it
+          // as their game-fetch identity until ChessAccount rows take over.
+          update: {},
+          create: { email, username },
+        });
+        return true;
+      }
 
-      const userData = {
-          username: user.name ?? account.providerAccountId,
-          accessToken: encryptOAuthToken(account?.access_token),
-          refreshToken: encryptOAuthToken(account?.refresh_token),
-          tokenExpiresAt: account?.expires_at ? new Date(account.expires_at * 1000) : null,
+      if (account?.provider === "lichess") {
+        // Lichess OAuth either links a ChessAccount to the active session or,
+        // when signed out, signs into/creates the lichessId-keyed User.
+        const platformId = account.providerAccountId;
+        if (!platformId) return false;
+
+        const session = await auth();
+        let ownerId = getSessionUserId(session);
+        if (!ownerId) {
+          // Standalone Lichess sign-up: the account is keyed by lichessId and
+          // email stays null until the user binds one from the dashboard.
+          const existing = await prisma.user.findUnique({
+            where: { lichessId: platformId },
+            select: { id: true },
+          });
+          if (existing) {
+            ownerId = existing.id;
+          } else {
+            const created = await prisma.user.create({
+              data: { lichessId: platformId, username: user.name ?? platformId, email: null },
+              select: { id: true },
+            });
+            ownerId = created.id;
+          }
+        }
+        if (!ownerId) return false;
+
+        const claimed = await prisma.chessAccount.findUnique({
+          where: { provider_platformId: { provider: "lichess", platformId } },
+          select: { userId: true },
+        });
+        if (claimed && claimed.userId !== ownerId) return false;
+
+        const username = user.name ?? platformId;
+        const tokenData = {
+          userId: ownerId,
+          username,
+          accessTokenEnc: encryptOAuthToken(account.access_token),
+          refreshTokenEnc: encryptOAuthToken(account.refresh_token),
+          isVerified: true,
         };
-      await prisma.user.upsert({
-        where: { lichessId: account.providerAccountId },
-        update: userData,
-        create: {
-          lichessId: account.providerAccountId,
-          ...userData,
-        },
-      });
+        await prisma.chessAccount.upsert({
+          where: { provider_platformId: { provider: "lichess", platformId } },
+          update: tokenData,
+          create: { provider: "lichess", platformId, ...tokenData },
+        });
+        return true;
+      }
 
-      return true;
+      return false;
     },
     async jwt({ token, user, account }) {
-      if (account?.providerAccountId) {
-        token.providerAccountId = account.providerAccountId;
-      }
-      if (user?.id && token.providerAccountId) {
-        const dbUser = await prisma.user.findUnique({
-          where: { lichessId: token.providerAccountId as string },
-          select: { id: true, username: true, plan: true },
-        });
-        if (dbUser) {
-          token.userId = dbUser.id;
-          token.username = dbUser.username;
-          token.plan = dbUser.plan;
+      if (account?.provider === "google") {
+        const email = (user?.email ?? token.email)?.toLowerCase();
+        if (email) {
+          const dbUser = await prisma.user.findUnique({
+            where: { email },
+            select: USER_SELECT,
+          });
+          if (dbUser) {
+            token.userId = dbUser.id;
+            token.username = dbUser.username;
+            token.plan = dbUser.plan;
+            token.email = dbUser.email;
+          }
+        }
+      } else if (account?.provider === "lichess") {
+        const platformId = account.providerAccountId as string | undefined;
+        if (platformId) {
+          const linked = await prisma.chessAccount.findUnique({
+            where: { provider_platformId: { provider: "lichess", platformId } },
+            select: { userId: true },
+          });
+          const dbUser = linked
+            ? await prisma.user.findUnique({ where: { id: linked.userId }, select: USER_SELECT })
+            : await prisma.user.findUnique({ where: { lichessId: platformId }, select: USER_SELECT });
+          if (dbUser) {
+            token.userId = dbUser.id;
+            token.username = dbUser.username;
+            token.plan = dbUser.plan;
+            token.email = dbUser.email;
+          }
         }
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
-        (session.user as typeof session.user & { id?: string; plan?: string }).id =
-          token.userId as string;
-        (session.user as typeof session.user & { plan?: string }).plan =
-          token.plan as string;
+        const extended = session.user as typeof session.user & {
+          id?: string;
+          plan?: string;
+          username?: string;
+          email?: string | null;
+        };
+        extended.id = token.userId as string;
+        extended.plan = token.plan as string;
+        extended.username = token.username as string;
+        (extended as { email?: string | null }).email = token.email ?? null;
       }
       return session;
     },

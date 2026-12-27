@@ -41,18 +41,18 @@ function PhaseEvidence({ item, featured = false }: { item: PatternProgressDelta;
   const worst = [...item.evidence].sort((a, b) => b.cpLoss - a.cpLoss).slice(0, 3);
   const worstPosition = worst[0] ?? item.evidence[0];
   const cpChange = item.beforeAvgCp - item.afterAvgCp;
-  const title = featured ? `Your biggest leak: ${phaseLabel(item.phase)}` : phaseLabel(item.phase);
+  const title = featured ? `A pattern to practice: ${phaseLabel(item.phase)}` : phaseLabel(item.phase);
 
   return <div className={featured ? "" : "pt-2"}>
     {featured ? <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-100">{title}</h3> : <h3 className="text-sm font-medium text-neutral-100">{phaseLabel(item.phase)} moments</h3>}
     {featured
-      ? <div className="mt-3"><ClaimCard stat={lossInPawns(item.beforeAvgCp)} claim={`${title}.`} context={`Average flagged drop across ${item.beforeCount} moments in ${item.beforeGameCount} ${item.beforeGameCount === 1 ? "game" : "games"}.`} /></div>
+          ? <div className="mt-3"><ClaimCard stat={lossInPawns(item.beforeAvgCp)} claim={`${title}.`} context={`Average engine evaluation change across ${item.beforeCount} moments in ${item.beforeGameCount} ${item.beforeGameCount === 1 ? "game" : "games"}.`} /></div>
       : <p className="mt-2 text-sm leading-6 text-neutral-200">
-        Average flagged drop: <strong className="font-semibold text-white">{lossInPawns(item.beforeAvgCp)}</strong>
+        Average engine evaluation change: <strong className="font-semibold text-white">{lossInPawns(item.beforeAvgCp)}</strong>
         <span className="ml-2 text-xs text-neutral-500">{item.beforeCount} moments across {item.beforeGameCount} {item.beforeGameCount === 1 ? "game" : "games"}</span>
       </p>}
     {item.trend === "baseline" || item.trend === "untrained" ? <p className="mt-1 text-xs text-neutral-400">{item.trend === "baseline" ? "Your baseline is set. We’ll compare the next similar flagged moment." : "Practice a position below to set your baseline for future games."}</p> : <p className={`mt-1 text-xs ${TREND_STYLE[item.trend]}`}>
-      Since practice, average flagged drops are {cpChange > 0 ? `down ${lossInPawns(cpChange)}` : cpChange < 0 ? `up ${lossInPawns(Math.abs(cpChange))}` : "about the same"} across {item.afterCount} later {item.afterCount === 1 ? "moment" : "moments"}.
+      Since practice, the average engine evaluation change is {cpChange > 0 ? `smaller by ${lossInPawns(cpChange)}` : cpChange < 0 ? `larger by ${lossInPawns(Math.abs(cpChange))}` : "about the same"} across {item.afterCount} later {item.afterCount === 1 ? "moment" : "moments"}.
     </p>}
     {item.afterCount > 0 && item.afterCount < 3 && <p className="mt-1 text-[11px] text-neutral-500">Early read; more later moments can change the average.</p>}
 
@@ -60,7 +60,7 @@ function PhaseEvidence({ item, featured = false }: { item: PatternProgressDelta;
       {worst.map((entry) => <li key={`${entry.gameId}:${entry.ply}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
         <Button href={replayHref(entry)} className="shrink-0">Replay</Button>
         <span className="min-w-0 flex-1 text-xs text-neutral-300">Move {Math.floor(entry.ply / 2) + 1} vs <span className="text-white">{entry.opponentUsername}</span></span>
-        <span className="text-xs tabular-nums text-amber-100">Lost {lossInPawns(entry.cpLoss)}</span>
+        <span className="text-xs tabular-nums text-amber-100">Engine eval shift: {lossInPawns(entry.cpLoss)}</span>
       </li>)}
     </ul>}
 
@@ -69,7 +69,7 @@ function PhaseEvidence({ item, featured = false }: { item: PatternProgressDelta;
         See all {item.beforeCount} moments <span aria-hidden="true" className="ml-2">→</span>
       </Button>
       {worstPosition && <Button href={drillHref(worstPosition)} size="md" variant="primary">
-        Drill this {item.phase} <span aria-hidden="true" className="ml-2">→</span>
+        Explore this {item.phase} <span aria-hidden="true" className="ml-2">→</span>
       </Button>}
     </div>
   </div>;
@@ -80,9 +80,9 @@ export default function PatternProgress({ items }: { items: PatternProgressDelta
   const [featured, ...secondary] = ranked;
 
   return <Card className="p-5 sm:p-6">
-    <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">After spar practice</p>
-    <h2 className="mt-2 text-lg font-medium">Pattern progress</h2>
-    <p className="mt-1 text-xs leading-5 text-neutral-500">Review the games behind your biggest recurring mistakes, then practice from the exact position.</p>
+    <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-500">After spar practice</p>
+    <h2 className="mt-2 text-lg font-medium">Practice follow-through</h2>
+    <p className="mt-1 text-xs leading-5 text-neutral-500">Revisit the games behind a recurring pattern, then practice from a position you recognize.</p>
     {featured ? <div className="mt-5">
       <Card as="article" className="border-l-2 border-l-amber-300/40">
         <PhaseEvidence item={featured} featured />
@@ -99,10 +99,10 @@ export default function PatternProgress({ items }: { items: PatternProgressDelta
       </div>}
     </div> : <Card variant="dashed" className="mt-5 flex flex-col items-center justify-center px-5 py-10 text-center">
       <p className="text-sm font-medium text-white">Your map is taking shape.</p>
-      <p className="mt-2 max-w-md text-xs leading-5 text-neutral-400">Once evaluated games reveal a recurring flagged position, we’ll bring the exact replay here so you can review and practice it.</p>
+      <p className="mt-2 max-w-md text-xs leading-5 text-neutral-400">When enough evaluated games reveal a recurring position, you can replay it here and explore another line.</p>
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         <Button href="/dashboard/games">Review games →</Button>
-        <Button href="/dashboard/signature#game-sync" variant="primary">Sync more games →</Button>
+        <Button href="/dashboard/games#game-sync" variant="primary">Bring in more games →</Button>
       </div>
     </Card>}
   </Card>;

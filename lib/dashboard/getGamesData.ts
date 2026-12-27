@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 export const DASHBOARD_GAMES_PAGE_SIZE = 20;
 
@@ -13,6 +14,7 @@ export interface DashboardGameFlag {
 export interface DashboardGame {
   id: string;
   lichessGameId: string;
+  source: string;
   opponentUsername: string;
   opponentRating: number | null;
   playerRating: number | null;
@@ -48,10 +50,12 @@ export async function getGamesData(
   requestedPage = 1,
   filter?: { openingEco?: string; severity?: "low" | "medium" | "high"; phase?: "opening" | "middlegame" | "endgame"; gameIds?: string[] },
   includeMoves = false,
+  source: SourceFilter = "all",
 ): Promise<DashboardGamesData> {
   const page = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1;
   const where = {
     userId,
+    ...gameSourceWhere(source),
     ...(filter?.gameIds ? { id: { in: filter.gameIds } } : {}),
     ...(filter?.openingEco ? { openingEco: filter.openingEco } : {}),
     ...(filter?.severity || filter?.phase
@@ -75,6 +79,7 @@ export async function getGamesData(
     select: {
       id: true,
       lichessGameId: true,
+      source: true,
       opponentUsername: true,
       opponentRating: true,
       playerRating: true,
@@ -100,6 +105,7 @@ export async function getGamesData(
   const games: DashboardGame[] = rows.map((row) => ({
     id: row.id,
     lichessGameId: row.lichessGameId,
+    source: row.source,
     opponentUsername: row.opponentUsername,
     opponentRating: row.opponentRating,
     playerRating: row.playerRating,

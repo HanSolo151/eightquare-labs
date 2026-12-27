@@ -3,11 +3,14 @@ import { Suspense } from "react";
 import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getGamesData } from "@/lib/dashboard/getGamesData";
+import { resolveSourceFilter } from "@/lib/dashboard/sourceFilter.server";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
 import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
 import Pill from "@/components/ui/Pill";
 import Button from "@/components/ui/Button";
+import { SyncPanel } from "@/components/dashboard/SyncPanel";
+import HistoryPreferences from "@/components/dashboard/HistoryPreferences";
 
 const severityFill: Record<string, string> = {
   high: "bg-rose-400",
@@ -22,7 +25,7 @@ function resultLabel(result: string) {
 }
 
 interface GamesPageProps {
-  searchParams: Promise<{ page?: string | string[]; opening?: string | string[]; severity?: string | string[]; phase?: string | string[]; gameIds?: string | string[]; occurrences?: string | string[]; occurrenceCount?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[]; opening?: string | string[]; severity?: string | string[]; phase?: string | string[]; gameIds?: string | string[]; occurrences?: string | string[]; occurrenceCount?: string | string[]; source?: string | string[] }>;
 }
 
 export default function GamesPage(props: GamesPageProps) {
@@ -30,7 +33,7 @@ export default function GamesPage(props: GamesPageProps) {
 }
 
 async function GamesPageContent({ searchParams }: GamesPageProps) {
-  const [{ page: rawPage, opening: rawOpening, severity: rawSeverity, phase: rawPhase, gameIds: rawGameIds, occurrences: rawOccurrences, occurrenceCount: rawOccurrenceCount }, session] = await Promise.all([searchParams, auth()]);
+  const [{ page: rawPage, opening: rawOpening, severity: rawSeverity, phase: rawPhase, gameIds: rawGameIds, occurrences: rawOccurrences, occurrenceCount: rawOccurrenceCount, source: rawSource }, session] = await Promise.all([searchParams, auth()]);
   const userId = getSessionUserId(session);
   if (!userId) return <EmptyState title="Session unavailable" detail="Sign in again to view your saved games." />;
 
@@ -63,21 +66,33 @@ async function GamesPageContent({ searchParams }: GamesPageProps) {
   const openingEco = openingValue && /^[A-E]\d{2}$/i.test(openingValue) ? openingValue.toUpperCase() : undefined;
   const severity = severityValue === "low" || severityValue === "medium" || severityValue === "high" ? severityValue : undefined;
   const phase = phaseValue === "opening" || phaseValue === "middlegame" || phaseValue === "endgame" ? phaseValue : undefined;
-  const data = await getGamesData(userId, requestedPage, { openingEco, severity, phase, gameIds });
+  const source = await resolveSourceFilter(rawSource);
+  const data = await getGamesData(userId, requestedPage, { openingEco, severity, phase, gameIds }, false, source);
   const first = data.totalGames === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
   const last = Math.min(data.page * data.pageSize, data.totalGames);
 
   return (
     <div className="space-y-7 pb-12">
-      <PageHeader eyebrow="Game archive / 02" title="Games" description={<>Saved games and persisted analysis, newest first.{openingEco ? ` Opening ${openingEco}.` : ""}{phase ? ` ${phase} phase.` : ""}{severity ? ` ${severity} severity flags.` : ""}{gameIds ? ` Matching ${linkedPatternOccurrences} source positions from this pattern.` : ""}</>} aside={<p className="text-xs tabular-nums text-neutral-400">{data.evaluatedGames.toLocaleString()} / {data.totalGames.toLocaleString()} evaluated</p>} />
+      <PageHeader eyebrow="Your games" title="Game library" description={<>Your saved games, ready to replay or explore.{openingEco ? ` Opening ${openingEco}.` : ""}{phase ? ` ${phase} phase.` : ""}{severity ? ` ${severity} priority moments.` : ""}{gameIds ? ` ${linkedPatternOccurrences} positions from this pattern.` : ""}</>} aside={<p className="text-xs tabular-nums text-neutral-400">{data.evaluatedGames.toLocaleString()} / {data.totalGames.toLocaleString()} analyzed</p>} />
+
+      <details id="game-sync" className="group rounded-2xl border border-white/[0.08] bg-white/[0.025]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 text-sm text-neutral-300 marker:content-none hover:text-white [&::-webkit-details-marker]:hidden">
+          <span>Manage your game archive</span>
+          <span aria-hidden="true" className="text-neutral-500 transition-transform group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="space-y-3 border-t border-white/[0.08] p-3 sm:p-4">
+          <SyncPanel initialTotalGames={data.totalGames} />
+          <HistoryPreferences />
+        </div>
+      </details>
 
       <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-neutral-400">
         <span>Showing <span className="text-white">{first}–{last}</span> of <span className="text-white">{data.totalGames}</span> saved games</span>
-        <span>Timeline marks stored flags by move · review games on this platform</span>
+        <span>Colored ticks mark flagged moves · open a game to review it</span>
       </Card>
 
       {data.games.length === 0 ? (
-        <EmptyState title="No saved games yet" detail="Run a Lichess sync from the Dossier. Games appear here after they are stored in your account archive." />
+        <EmptyState title="Your library is ready for a first game" detail="Open Manage your game archive above to connect a chess account and bring your games here." />
       ) : (
         <div className="space-y-3">
           {data.games.map((game) => {
@@ -103,11 +118,11 @@ async function GamesPageContent({ searchParams }: GamesPageProps) {
               </div>
 
               <div className="mt-5">
-                {game.moveCount > 0 ? <div className="flex h-3 gap-px overflow-hidden rounded-lg" role="img" aria-label={`${game.moveCount} half-moves; ${game.flags.length} flagged positions`}>
+                {game.moveCount > 0 ? <div className="flex h-3 gap-px overflow-hidden rounded-full" role="img" aria-label={`${game.moveCount} half-moves; ${game.flags.length} flagged positions`}>
                   {Array.from({ length: game.moveCount }, (_, ply) => {
                     const flag = flagByPly.get(ply);
                     const description = flag ? `Move ${Math.floor(ply / 2) + 1}, ${flag.san}, ${flag.severity} ${flag.flagType}, ${flag.cpLoss === null ? "forced-mate evaluation" : `${Math.round(flag.cpLoss)} centipawn loss`}` : `Move ${Math.floor(ply / 2) + 1}, no stored flag`;
-                    return <span key={ply} title={description} aria-label={description} className={`min-w-[2px] flex-1 ${flag ? severityFill[flag.severity] ?? "bg-neutral-400" : ply % 2 === 0 ? "bg-white/15" : "bg-white/8"}`} />;
+                    return <span key={ply} title={description} aria-label={description} className={`min-w-0 flex-1 ${flag ? severityFill[flag.severity] ?? "bg-neutral-400" : ply % 2 === 0 ? "bg-white/15" : "bg-white/8"}`} />;
                   })}
                 </div> : <p className="text-xs text-neutral-600">No move list saved.</p>}
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-neutral-500">
@@ -124,15 +139,15 @@ async function GamesPageContent({ searchParams }: GamesPageProps) {
 
       {gameIds && <p className="text-xs text-neutral-500">Showing {linkedPatternOccurrences} of {totalPatternOccurrences} stored occurrences{totalPatternOccurrences > linkedPatternOccurrences ? " (link capped at 50)" : ""}.</p>}
       {data.totalPages > 1 && <nav aria-label="Game pages" className="flex items-center justify-between border-t border-white/10 pt-4 text-sm">
-        {data.page > 1 ? <Link href={gamesPageHref(data.page - 1, openingEco, severity, phase, gameIds, occurrenceValue, totalPatternOccurrences)} className="text-neutral-300 hover:text-white">← Newer</Link> : <span className="text-neutral-700">← Newer</span>}
+        {data.page > 1 ? <Link href={gamesPageHref(data.page - 1, openingEco, severity, phase, gameIds, occurrenceValue, totalPatternOccurrences, source)} className="text-neutral-300 hover:text-white">← Newer</Link> : <span className="text-neutral-700">← Newer</span>}
         <span className="text-xs tabular-nums text-neutral-500">Page {data.page} / {data.totalPages}</span>
-        {data.page < data.totalPages ? <Link href={gamesPageHref(data.page + 1, openingEco, severity, phase, gameIds, occurrenceValue, totalPatternOccurrences)} className="text-neutral-300 hover:text-white">Older →</Link> : <span className="text-neutral-700">Older →</span>}
+        {data.page < data.totalPages ? <Link href={gamesPageHref(data.page + 1, openingEco, severity, phase, gameIds, occurrenceValue, totalPatternOccurrences, source)} className="text-neutral-300 hover:text-white">Older →</Link> : <span className="text-neutral-700">Older →</span>}
       </nav>}
     </div>
   );
 }
 
-function gamesPageHref(page: number, openingEco?: string, severity?: string, phase?: string, gameIds?: string[], occurrences?: string, occurrenceCount?: number) {
+function gamesPageHref(page: number, openingEco?: string, severity?: string, phase?: string, gameIds?: string[], occurrences?: string, occurrenceCount?: number, source: "all" | "lichess" | "chesscom" = "all") {
   const params = new URLSearchParams({ page: String(page) });
   if (openingEco) params.set("opening", openingEco);
   if (severity) params.set("severity", severity);
@@ -140,6 +155,7 @@ function gamesPageHref(page: number, openingEco?: string, severity?: string, pha
   if (gameIds) params.set("gameIds", gameIds.join(","));
   if (occurrences) params.set("occurrences", occurrences);
   if (occurrenceCount !== undefined) params.set("occurrenceCount", String(occurrenceCount));
+  if (source !== "all") params.set("source", source);
   return `/dashboard/games?${params.toString()}`;
 }
 

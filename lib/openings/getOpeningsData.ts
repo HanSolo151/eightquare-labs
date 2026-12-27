@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { computeDangerScores, type DangerBadge } from "./dangerScore";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 const MIN_GAMES_FOR_OPENING = 2;
 
@@ -17,9 +18,10 @@ export interface OpeningRow {
   sparkline: { moveNumber: number; avgCpLoss: number }[];
 }
 
-export async function getOpeningsData(userId: string, opponentUsername?: string): Promise<OpeningRow[]> {
+export async function getOpeningsData(userId: string, opponentUsername?: string, source: SourceFilter = "all"): Promise<OpeningRow[]> {
   const gameWhere = {
     userId,
+    ...gameSourceWhere(source),
     ...(opponentUsername ? { opponentUsername: { equals: opponentUsername, mode: "insensitive" as const } } : {}),
   };
   const [games, flags] = await Promise.all([
