@@ -9,6 +9,7 @@ import ComparePanel from "./ComparePanel";
 import LiveGameContext from "./LiveGameContext";
 import { useMaiaWorker } from "@/lib/maia/useMaiaWorker";
 import { rerankMoves } from "@/lib/maia/rerank";
+import { positionEvalAtPly, evalToDisplayCp, wdlFromCp, wdlFromMaiaValue, type Wdl } from "@/lib/eval/wdl";
 import type { EvalPoint } from "@/types";
 import Button from "@/components/ui/Button";
 import Toggle from "@/components/ui/Toggle";
@@ -162,6 +163,28 @@ export default function GameReplay({
     return () => { active = false; };
   }, [evalPoints, humanRating, infer, initialFen, maiaRating, replayMoves, visibleFlags]);
 
+  // Maia value head for the eval bar: one inference per settled position.
+  // Debounced so scrubbing the move list doesn't queue an inference per ply.
+  const [maiaEval, setMaiaEval] = useState<{ fen: string; value: number | null; pending: boolean }>({ fen: "", value: null, pending: false });
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      infer(fen, humanRating, maiaRating)
+        .then((result) => {
+          if (active) setMaiaEval({ fen, value: result.logitsValue, pending: false });
+        })
+        .catch(() => {
+          if (active) setMaiaEval({ fen, value: null, pending: false });
+        });
+    }, 150);
+    return () => { active = false; clearTimeout(timer); };
+  }, [fen, humanRating, infer, maiaRating]);
+  const maiaView = {
+    value: maiaEval.fen === fen ? maiaEval.value : null,
+    sideWhite: fen.split(" ")[1] === "w",
+    pending: maiaEval.fen !== fen || maiaEval.pending,
+  };
+
   useEffect(() => {
     if (scrollFlagPly === undefined || !moveListRef.current) return;
     const list = moveListRef.current;
@@ -259,7 +282,7 @@ export default function GameReplay({
         <nav className="sticky top-0 z-20 rounded-2xl bg-[#10100f]/95 backdrop-blur" aria-label="Review mode">
           <Toggle value={activeMode} options={[{ value: "review", label: "Review" }, { value: "compare", label: "Compare" }, { value: "spar", label: "Spar" }]} onChange={setActiveMode} ariaLabel="Game review mode" className="w-full justify-between" />
         </nav>
-        <EvalBar evalPoints={evalPoints} ply={ply} playerColor={playerColor} />
+        <EvalBar evalPoints={evalPoints} ply={ply} maia={maiaView} />
         {activeMode === "review" && <EvalTimeline moves={replayMoves} flags={visibleFlags} evalPoints={evalPoints} selectedPly={ply} onJump={setPly} />}
         {(activeMode === "review" || activeMode === "spar") && <Card variant="muted">
           <div className="flex items-center justify-between gap-3">
@@ -371,28 +394,55 @@ function EvalTimeline({ moves, flags, evalPoints, selectedPly, onJump }: {
   </Card>;
 }
 
-function EvalBar({ evalPoints, ply, playerColor }: {
+function EvalBar({ evalPoints, ply, maia }: {
   evalPoints: EvalPoint[];
   ply: number;
-  playerColor: "white" | "black";
+  maia: { value: number | null; sideWhite: boolean; pending: boolean };
 }) {
   const point = evalPoints.find((entry) => entry.ply === ply);
-  const moverColor = ply % 2 === 0 ? "white" : "black";
-  const sign = moverColor === playerColor ? 1 : -1;
-  const cp = point?.cpAfter === null || point?.cpAfter === undefined
-    ? point?.mateAfter === null || point?.mateAfter === undefined ? null : point.mateAfter > 0 ? 1000 * sign : -1000 * sign
-    : point.cpAfter * sign;
-  const marker = cp === null ? 50 : Math.max(0, Math.min(100, (Math.max(-1000, Math.min(1000, cp)) + 1000) / 20));
-  return <Card aria-label="Evaluation bar from your perspective" variant="muted" className="p-3">
-    <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-neutral-500">
-      <span>Worse for you</span>
-      <span>{cp === null ? "Evaluation unavailable" : `${cp > 0 ? "+" : ""}${(cp / 100).toFixed(2)} pawns for you`}</span>
-      <span>Better for you</span>
-    </div>
-    <div className="relative mt-2 h-2 rounded-full bg-gradient-to-r from-rose-900 via-neutral-700 to-emerald-800">
-      <span className="absolute -top-1 h-4 w-0.5 bg-white shadow" style={{ left: `${marker}%` }} />
-    </div>
+  const engineEval = positionEvalAtPly(point, ply);
+  const engineCp = evalToDisplayCp(engineEval);
+  const engineWdl = engineCp === null ? null : wdlFromCp(engineCp);
+  const maiaWdl = maia.value === null ? null : wdlFromMaiaValue(maia.value, maia.sideWhite);
+  const engineLabel = engineEval.mateWhite !== null && engineEval.mateWhite !== 0
+    ? `M${Math.abs(engineEval.mateWhite)} ${engineEval.mateWhite > 0 ? "White" : "Black"}`
+    : engineCp === null ? "—" : `${engineCp >= 0 ? "White" : "Black"} +${(Math.abs(engineCp) / 100).toFixed(2)}`;
+  return <Card aria-label="Evaluation probabilities" variant="muted" className="space-y-3 p-3">
+    <EvalBarRow label="Engine" wdl={engineWdl} readout={engineLabel} />
+    <EvalBarRow
+      label="Maia"
+      wdl={maiaWdl}
+      readout={maia.pending ? "evaluating…" : maiaWdl === null ? "unavailable" : leaderLabel(maiaWdl)}
+    />
   </Card>;
+}
+
+function EvalBarRow({ label, wdl, readout }: { label: string; wdl: Wdl | null; readout: string }) {
+  return <div>
+    <div className="flex items-baseline justify-between gap-2 text-[10px]">
+      <span className="uppercase tracking-widest text-neutral-500">{label}</span>
+      <span className="tabular-nums text-neutral-300">{readout}</span>
+    </div>
+    {wdl ? <>
+      <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full border border-white/[0.07]" role="img"
+        aria-label={`${label}: White ${(wdl.white * 100).toFixed(0)}%, draw ${(wdl.draw * 100).toFixed(0)}%, Black ${(wdl.black * 100).toFixed(0)}%`}>
+        <span className="bg-zinc-200" style={{ width: `${wdl.white * 100}%` }} />
+        <span className="bg-zinc-500" style={{ width: `${wdl.draw * 100}%` }} />
+        <span className="bg-zinc-800" style={{ width: `${wdl.black * 100}%` }} />
+      </div>
+      <div className="mt-1 flex justify-between text-[9px] tabular-nums text-neutral-500">
+        <span>W {(wdl.white * 100).toFixed(0)}%</span>
+        <span>D {(wdl.draw * 100).toFixed(0)}%</span>
+        <span>B {(wdl.black * 100).toFixed(0)}%</span>
+      </div>
+    </> : <div className="mt-1.5 h-2.5 rounded-full bg-white/[0.04]" />}
+  </div>;
+}
+
+function leaderLabel(wdl: Wdl): string {
+  const entries: Array<[keyof Wdl, string]> = [["white", "White"], ["draw", "Draw"], ["black", "Black"]];
+  const [key, name] = entries.reduce((best, entry) => (wdl[entry[0]] > wdl[best[0]] ? entry : best));
+  return `${name} ${(wdl[key] * 100).toFixed(0)}%`;
 }
 
 function lastMove(moves: string[], ply: number, initialFen?: string): [Key, Key] | undefined {

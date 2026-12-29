@@ -331,7 +331,7 @@ export async function syncProfile(userId: string): Promise<UserProfileCache> {
       throw new Error(`Game ${game.id} did not receive complete depth-16 analysis.`);
     }
     const moveFeatures = extractMoveFeatures(game);
-    const flags = flagMoves(moveFeatures, emptyProfile, emptyWeaknessProfile, gameEval, game.playerColor);
+    const flags = flagMoves(moveFeatures, emptyProfile, emptyWeaknessProfile, gameEval, game.playerColor, game.result);
     await pushEvaluation(game.id, gameEval, moveFeatures, flags, playerProfile);
   }
 
@@ -428,7 +428,8 @@ export async function analyzePgn(pgnText: string): Promise<PgnSessionResult> {
     builtAt: Date.now(),
   };
   const flaggedMoments = (["white", "black"] as const).flatMap((color) =>
-    flagMoves(moveFeatures, neutralProfile, neutralWeakness, gameEval, color),
+    flagMoves(moveFeatures, neutralProfile, neutralWeakness, gameEval, color,
+      color === "white" ? result : result === "win" ? "loss" : result === "loss" ? "win" : "draw"),
   );
   const sessionResult: PgnSessionResult = {
     version: 2,

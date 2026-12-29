@@ -206,6 +206,7 @@ export async function POST(req: NextRequest) {
     emptyWeaknessProfile,
     gameEval,
     game.playerColor,
+    game.result === "win" || game.result === "loss" ? game.result : "draw",
   );
   await annotateFlagFindability(
     canonicalFlags,

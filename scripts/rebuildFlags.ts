@@ -69,7 +69,7 @@ async function main(): Promise<void> {
         engineVersion: row.eval.engineVersion,
       };
       const gameFeatures = featuresByGame.get(row.id) ?? [];
-      const flags = flagMoves(gameFeatures, profile, weakness, gameEval, game.playerColor);
+      const flags = flagMoves(gameFeatures, profile, weakness, gameEval, game.playerColor, game.result);
       updateWeaknessProfile(weakness, row.id, gameEval, gameFeatures, game.playerColor);
 
       await prisma.$transaction(async (tx) => {

@@ -180,7 +180,7 @@ export async function processNextVanityEvaluation(now = new Date()): Promise<Van
       );
     }
 
-    const flags = flagMoves(gameFeatures, playerProfile, weaknessProfile, gameEval, game.playerColor);
+    const flags = flagMoves(gameFeatures, playerProfile, weaknessProfile, gameEval, game.playerColor, game.result);
     await annotateFlagFindability(flags, game.moves, gameEval, game.playerColor, game.playerRating, game.opponentRating);
     updateWeaknessProfile(weaknessProfile, game.id, gameEval, gameFeatures, game.playerColor);
 

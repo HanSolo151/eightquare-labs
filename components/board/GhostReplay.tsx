@@ -203,7 +203,10 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
   const [sparFromProgressionFen, setSparFromProgressionFen] = useState<string | null>(null);
   const [layoutMode, setLayoutMode] = useState<"centered" | "right">("centered");
   const progressionRequestRef = useRef(0);
-  const continuationRequestedRef = useRef(false);
+  // Continuations generate automatically for the current position (cache
+  // hit or fresh Stockfish+Maia run); the button remains for forced
+  // regeneration only.
+  const continuationRequestedRef = useRef(true);
   const [currentPly, setCurrentPly] = useState(moment.ply);
   const { fen: currentFen, invalidPly } = useMemo(() => positionAtPly(moment.moves, currentPly), [moment.moves, currentPly]);
   const currentSan = moment.moves[currentPly] ?? null;

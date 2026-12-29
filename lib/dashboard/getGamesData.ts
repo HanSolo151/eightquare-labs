@@ -48,7 +48,7 @@ export interface DashboardGamesData {
 export async function getGamesData(
   userId: string,
   requestedPage = 1,
-  filter?: { openingEco?: string; severity?: "low" | "medium" | "high"; phase?: "opening" | "middlegame" | "endgame"; gameIds?: string[] },
+  filter?: { openingEco?: string; severity?: "low" | "medium" | "high"; phase?: "opening" | "middlegame" | "endgame"; gameIds?: string[]; flaggedOnly?: boolean },
   includeMoves = false,
   source: SourceFilter = "all",
 ): Promise<DashboardGamesData> {
@@ -58,8 +58,8 @@ export async function getGamesData(
     ...gameSourceWhere(source),
     ...(filter?.gameIds ? { id: { in: filter.gameIds } } : {}),
     ...(filter?.openingEco ? { openingEco: filter.openingEco } : {}),
-    ...(filter?.severity || filter?.phase
-      ? { flags: { some: { ...(filter.severity ? { severity: filter.severity } : {}), ...(filter.phase ? { gamePhase: filter.phase } : {}) } } }
+    ...(filter?.severity || filter?.phase || filter?.flaggedOnly
+      ? { flags: { some: { ...(filter?.severity ? { severity: filter.severity } : {}), ...(filter?.phase ? { gamePhase: filter.phase } : {}) } } }
       : {}),
   };
   const [totalGames, evaluatedGames] = await Promise.all([

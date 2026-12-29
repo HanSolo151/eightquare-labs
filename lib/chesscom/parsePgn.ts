@@ -33,10 +33,24 @@ function parseTimeControl(header: string | undefined): { initial: number | null;
   };
 }
 
+function playerName(raw: unknown): string {
+  if (typeof raw === "string") return raw;
+  if (raw && typeof raw === "object") return String((raw as Record<string, unknown>).username ?? "");
+  return "";
+}
+
+function playerRating(raw: unknown): number | null {
+  if (raw && typeof raw === "object") {
+    const rating = Number((raw as Record<string, unknown>).rating);
+    return Number.isFinite(rating) && rating > 0 ? rating : null;
+  }
+  return null;
+}
+
 export function parsePgn(item: Record<string, unknown>, username: string): ParsedGame | null {
   const pgn = typeof item.pgn === "string" ? item.pgn : "";
-  const white = String(item.white ?? "");
-  const black = String(item.black ?? "");
+  const white = playerName(item.white);
+  const black = playerName(item.black);
   const isWhite = white.toLowerCase() === username.toLowerCase();
   const isBlack = black.toLowerCase() === username.toLowerCase();
   if (!pgn || (!isWhite && !isBlack)) return null;
@@ -50,8 +64,8 @@ export function parsePgn(item: Record<string, unknown>, username: string): Parse
   const clocks = extractClocks(pgn);
   const { initial, increment } = parseTimeControl(headers.TimeControl);
   return { id, playerColor: isWhite ? "white" : "black", opponentUsername: isWhite ? black : white,
-    opponentRating: Number(item[isWhite ? "black" : "white"] && (item[isWhite ? "black" : "white"] as Record<string, unknown>).rating) || null,
-    playerRating: Number((item[isWhite ? "white" : "black"] as Record<string, unknown> | undefined)?.rating) || null,
+    opponentRating: playerRating(item[isWhite ? "black" : "white"]),
+    playerRating: playerRating(item[isWhite ? "white" : "black"]),
     moves,
     clocks: clocks && clocks.length === moves.length ? clocks : null,
     clockInitialSec: initial, clockIncrementSec: increment,

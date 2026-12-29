@@ -85,21 +85,25 @@ const missedMateFlag = flagMoves([feature(0, "white"), feature(1, "black")], pro
 assert(missedMateFlag?.cpLoss === null && missedMateFlag.explanation.includes("gives up a forced mate in 3"),
   "a missed winning mate is described by its mate distance rather than a cp equivalent");
 
+// Cascade from a lost-ish position: three own moves bleeding 100cp each
+// while the player stays clearly worse — a real tilt run, not eval noise.
 const cascade = gameEval([
-  point(0, 500, 400), point(1, -400, -400),
-  point(2, 400, 250), point(3, -250, -250),
+  point(0, -300, -400), point(1, 400, 400),
+  point(2, -400, -500), point(3, 500, 500),
+  point(4, -500, -600), point(5, 600, 600),
 ]);
 const cascadeFlags = flagMoves(
-  [feature(0, "white"), feature(1, "black"), feature(2, "white"), feature(3, "black")], profile, weaknesses, cascade, "white",
+  [feature(0, "white"), feature(1, "black"), feature(2, "white"), feature(3, "black"), feature(4, "white"), feature(5, "black")],
+  profile, weaknesses, cascade, "white",
 );
-assert(cascadeFlags.length === 1 && cascadeFlags[0].flagType === "evaluation_cascade" && cascadeFlags[0].cpLoss === 250,
+assert(cascadeFlags.length === 1 && cascadeFlags[0].flagType === "evaluation_cascade" && cascadeFlags[0].cpLoss === 300,
   "a lasting multi-move decline produces one cascade summary instead of duplicate individual flags");
 
 function flagForLoss(cpLoss: number, depth = 16) {
-  const after = 500 - cpLoss;
+  const after = 300 - cpLoss;
   return flagMoves(
     [feature(0, "white"), feature(1, "black")], profile, weaknesses,
-    gameEval([point(0, 500, after, null, null, depth), point(1, -after, -after, null, null, depth)]), "white",
+    gameEval([point(0, 300, after, null, null, depth), point(1, -after, -after, null, null, depth)]), "white",
   )[0];
 }
 assert(flagForLoss(100)?.severity === "low", "a 1.0-pawn loss remains a flag but is low severity below the 1.5-pawn medium floor");
@@ -155,7 +159,7 @@ assert(flagMoves([feature(0, "white"), feature(1, "black"), feature(2, "white")]
 const recoveryBeforeLaterCascade = gameEval([
   point(0, 500, 300), point(1, -300, -500),
   point(2, 500, 440), point(3, -440, -440),
-  point(4, 440, 250), point(5, -250, -250),
+  point(4, 440, 200), point(5, -200, -200),
 ]);
 const recoveryBeforeLaterFlags = flagMoves(
   [feature(0, "white"), feature(1, "black"), feature(2, "white"), feature(3, "black"), feature(4, "white"), feature(5, "black")],
@@ -185,5 +189,47 @@ const adjacentFlags = flagMoves(
 assert(adjacentFlags.filter((flag) => flag.flagType === "decision_error").length === 1 &&
   adjacentFlags[0].ply === 0,
   "consecutive own-move losses collapse into a single flag");
+
+// Outcome gate: a drop that leaves the player clearly winning changed nothing.
+const stillWinning = gameEval([point(0, 800, 500), point(1, -500, -500)]);
+assert(flagMoves([feature(0, "white"), feature(1, "black")], profile, weaknesses, stillWinning, "white").length === 0,
+  "a 3-pawn drop that leaves the player clearly winning is not flagged");
+
+// Mate transitions are exempt from the outcome gate — giving up mate matters
+// even when the resulting position is still winning.
+const mateInWonGame = gameEval([point(0, null, 800, 4, null), point(1, -800, -800)]);
+assert(flagMoves([feature(0, "white"), feature(1, "black")], profile, weaknesses, mateInWonGame, "white")
+  .some((flag) => flag.cpLoss === null),
+  "giving up a forced mate flags even when the position stays winning");
+
+// Volatility gate: in whipsawing tactical positions, sub-noise drops are
+// misevaluation, not blunders. Opponent moves swing the eval ±350cp here.
+const whipsaw = gameEval([
+  point(0, -100, -300), point(1, 300, 600),
+  point(2, -600, -550), point(3, 600, 200),
+  point(4, -200, -400), point(5, 200, 600),
+  point(6, -600, -620),
+]);
+assert(flagMoves(
+  [0, 1, 2, 3, 4, 5, 6].map((ply) => feature(ply, ply % 2 === 0 ? "white" : "black")),
+  profile, weaknesses, whipsaw, "white",
+).length === 0,
+  "200cp drops inside a ±350cp whipsaw are suppressed as eval noise");
+
+// Won-game gate: a big unrecovered drop that still leaves the player better
+// in a game they won is not a flag — the result was never in doubt.
+const wonGameDrop = gameEval([point(0, 900, 200), point(1, -200, -200)]);
+const wonFlags = flagMoves(
+  [feature(0, "white"), feature(1, "black")], profile, weaknesses, wonGameDrop, "white", "win",
+);
+assert(wonFlags.length === 0, "a 7-pawn drop that leaves a won game still winning is not flagged");
+const sameDropLost = flagMoves(
+  [feature(0, "white"), feature(1, "black")], profile, weaknesses, wonGameDrop, "white", "loss",
+);
+assert(sameDropLost.length === 1, "the same drop in a lost game still flags");
+const wonGameWorse = gameEval([point(0, 900, -300), point(1, 300, 300)]);
+assert(flagMoves(
+  [feature(0, "white"), feature(1, "black")], profile, weaknesses, wonGameWorse, "white", "win",
+).length === 1, "a drop that leaves the player worse in a won game still flags");
 
 console.log("All flag-engine checks passed.");

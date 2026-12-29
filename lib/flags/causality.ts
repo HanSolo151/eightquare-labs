@@ -4,7 +4,7 @@ import { MATE_EQUIVALENT_CP, toPlayerPerspective } from "@/lib/eval/toPlayerPers
 /** A recovery within half a pawn of the pre-move evaluation counts as repaired. */
 export const RECOVERY_TOLERANCE_CP = 50;
 
-function moverScore(cp: number | null, mate: number | null): number | null {
+export function moverScore(cp: number | null, mate: number | null): number | null {
   if (cp !== null && Number.isFinite(cp)) return cp;
   if (mate === null || !Number.isFinite(mate)) return null;
   // Preserve mate-vs-cp ordering and make shorter forced mates more valuable.

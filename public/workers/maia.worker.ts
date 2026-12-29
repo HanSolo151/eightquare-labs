@@ -44,6 +44,7 @@ type WorkerResponse =
       topMoveIndex: number;
       topMoveUci: string;
       logitsMaia: Float32Array;
+      logitsValue: number | null;
     }
   | {
       type: "match";
@@ -188,6 +189,13 @@ async function infer(request: InferenceRequest): Promise<WorkerResponse> {
   if (!logitsMaia || logitsMaia.length === 0) {
     throw new Error("Maia ONNX returned invalid move logits.");
   }
+  // The base Maia-2 export also carries a scalar value head (side-to-move
+  // perspective, roughly [-1, 1]). The Maia4All player model has no such
+  // output, so this stays null there.
+  const valueData = normalizeMaiaLogits(results["logits_value"]?.data);
+  const logitsValue = valueData && valueData.length > 0 && Number.isFinite(valueData[0])
+    ? valueData[0]
+    : null;
 
   let topIdx = 0;
   let topVal = -Infinity;
@@ -215,6 +223,7 @@ async function infer(request: InferenceRequest): Promise<WorkerResponse> {
     topMoveIndex,
     topMoveUci,
     logitsMaia,
+    logitsValue,
   };
 }
 

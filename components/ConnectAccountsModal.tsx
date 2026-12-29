@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Button from "@/components/ui/Button";
@@ -49,6 +49,8 @@ export default function ConnectAccountsModal({
   const [pgnColor, setPgnColor] = useState<"white" | "black">("white");
   const [pgnBusy, setPgnBusy] = useState(false);
   const [pgnMessage, setPgnMessage] = useState<string | null>(null);
+  const [waitingVerify, setWaitingVerify] = useState(false);
+  const popupRef = useRef<Window | null>(null);
   const router = useRouter();
 
   const refresh = useCallback(async () => {
@@ -69,6 +71,13 @@ export default function ConnectAccountsModal({
   async function requestCode() {
     const username = chessInput.trim();
     if (!username) return;
+    // Open Chess.com's settings in a popup while still inside the click
+    // gesture — window.open after an await gets blocked by popup blockers.
+    popupRef.current = window.open(
+      "https://www.chess.com/settings/profile?section=details",
+      "chesscom-bind",
+      "popup,width=560,height=760",
+    );
     setChess({ step: "idle", username, busy: true });
     try {
       const res = await fetch(`/api/chesscom/verify?username=${encodeURIComponent(username)}`);
@@ -80,14 +89,18 @@ export default function ConnectAccountsModal({
         void autoSyncAfterBind();
       } else {
         setChess({ step: "code", username, code: data.code, instructions: data.instructions, busy: false });
+        setWaitingVerify(true);
+        // Best-effort: get the code onto their clipboard so binding is
+        // paste → save. May fail without a fresh user gesture — Copy button remains.
+        if (data.code) void navigator.clipboard.writeText(data.code).catch(() => {});
       }
     } catch (error) {
       setChess({ step: "idle", username, error: error instanceof Error ? error.message : String(error), busy: false });
     }
   }
 
-  async function verifyCode() {
-    setChess((c) => ({ ...c, busy: true, error: undefined }));
+  async function verifyCode(silent = false) {
+    if (!silent) setChess((c) => ({ ...c, busy: true, error: undefined }));
     try {
       const res = await fetch("/api/chesscom/verify", {
         method: "POST",
@@ -95,14 +108,34 @@ export default function ConnectAccountsModal({
         body: JSON.stringify({ username: chess.username }),
       });
       const data = (await res.json()) as { bound?: boolean; error?: string };
-      if (!res.ok || !data.bound) throw new Error(data.error ?? "Verification failed");
+      if (!res.ok || !data.bound) {
+        // Silent polls only care about success — surface errors manually.
+        if (!silent) throw new Error(data.error ?? "Verification failed");
+        return false;
+      }
+      popupRef.current?.close();
+      popupRef.current = null;
+      setWaitingVerify(false);
       setChess({ step: "done", username: chess.username, busy: false });
       void refresh();
       void autoSyncAfterBind();
+      return true;
     } catch (error) {
-      setChess((c) => ({ ...c, busy: false, error: error instanceof Error ? error.message : String(error) }));
+      if (!silent) setChess((c) => ({ ...c, busy: false, error: error instanceof Error ? error.message : String(error) }));
+      return false;
     }
   }
+
+  // While the code step is showing, poll verification so the user never has
+  // to click "Verify" — binding lands the moment the code hits their profile.
+  useEffect(() => {
+    if (!waitingVerify || chess.step !== "code" || !open) return;
+    const timer = setInterval(() => {
+      void verifyCode(true);
+    }, 4000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitingVerify, chess.step, chess.username, open]);
 
   // Binding an account should start the whole pipeline immediately: sync
   // pulls the history (which enqueues engine eval for every game), so flags
@@ -135,6 +168,21 @@ export default function ConnectAccountsModal({
       setPgnMessage(error instanceof Error ? error.message : "Import failed");
     } finally {
       setPgnBusy(false);
+    }
+  }
+
+  async function forgetAccount(provider: "lichess" | "chesscom") {
+    const label = provider === "lichess" ? "Lichess" : "Chess.com";
+    if (!window.confirm(`Unlink your ${label} account? Your imported games stay in your archive — only future syncing stops.`)) return;
+    setSyncMessage(null);
+    try {
+      const res = await fetch(`/api/account/chess-accounts?provider=${provider}`, { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not unlink");
+      await refresh();
+      setSyncMessage(`${label} unlinked. Your games are still in your archive.`);
+    } catch (error) {
+      setSyncMessage(error instanceof Error ? error.message : "Could not unlink");
     }
   }
 
@@ -178,7 +226,12 @@ export default function ConnectAccountsModal({
               {lichess?.isVerified && <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-emerald-300">Verified: @{lichess.username}</span>}
             </div>
             {lichess ? (
-              <p className="text-xs text-neutral-500">@{lichess.platformId} linked{lichess.isVerified ? "" : " (pending)"}.</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-neutral-500">@{lichess.platformId} linked{lichess.isVerified ? "" : " (pending)"}.</p>
+                <button onClick={() => void forgetAccount("lichess")} className="text-[11px] text-neutral-500 underline-offset-2 hover:text-rose-300 hover:underline">
+                  Forget
+                </button>
+              </div>
             ) : (
               <Button variant="primary" onClick={() => signIn("lichess", { callbackUrl: "/dashboard/home?bound=lichess" })}>
                 Connect Lichess
@@ -193,7 +246,12 @@ export default function ConnectAccountsModal({
               {chesscom?.isVerified && <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-emerald-300">Verified: @{chesscom.username}</span>}
             </div>
             {chesscom ? (
-              <p className="text-xs text-neutral-500">@{chesscom.platformId} linked.</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-neutral-500">@{chesscom.platformId} linked.</p>
+                <button onClick={() => void forgetAccount("chesscom")} className="text-[11px] text-neutral-500 underline-offset-2 hover:text-rose-300 hover:underline">
+                  Forget
+                </button>
+              </div>
             ) : chess.step === "done" ? (
               <p className="text-xs text-emerald-300">@{chess.username} verified and linked.</p>
             ) : (
@@ -212,7 +270,11 @@ export default function ConnectAccountsModal({
                 )}
                 {chess.step === "code" && chess.code && (
                   <div className="space-y-2 rounded-xl border border-white/10 bg-black/40 p-3 text-xs">
-                    <p className="text-neutral-400">{chess.instructions}</p>
+                    <p className="text-neutral-400">
+                      {popupRef.current && !popupRef.current.closed
+                        ? "Chess.com profile details opened in the popup — paste this code into the Location field and save. We'll detect it automatically."
+                        : "Open Chess.com profile details, paste this code into the Location field, and save. We'll detect it automatically."}
+                    </p>
                     <div className="flex items-center gap-2">
                       <code className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-sm tracking-widest text-emerald-200">{chess.code}</code>
                       <Button
@@ -221,13 +283,29 @@ export default function ConnectAccountsModal({
                       >
                         Copy
                       </Button>
-                      <a href="https://www.chess.com/settings" target="_blank" rel="noreferrer" className="text-amber-200 hover:underline">
-                        Open profile settings ↗
-                      </a>
+                      {(!popupRef.current || popupRef.current.closed) && (
+                        <a href="https://www.chess.com/settings/profile?section=details" target="_blank" rel="noreferrer" className="text-amber-200 hover:underline">
+                          Open profile settings ↗
+                        </a>
+                      )}
                     </div>
-                    <Button variant="primary" onClick={() => void verifyCode()} disabled={chess.busy}>
-                      {chess.busy ? "Verifying…" : "Verify"}
-                    </Button>
+                    <p className="text-[11px] text-neutral-500">
+                      {waitingVerify ? "Listening for the code on your profile…" : "Verification paused."}
+                    </p>
+                    <div className="flex gap-2">
+                      <Button variant="primary" onClick={() => void verifyCode()} disabled={chess.busy}>
+                        {chess.busy ? "Verifying…" : "Verify now"}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setWaitingVerify(false);
+                          setChess({ step: "idle", username: "", busy: false });
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
                   </div>
                 )}
                 {chess.error && <p className="text-xs text-rose-300">{chess.error}</p>}

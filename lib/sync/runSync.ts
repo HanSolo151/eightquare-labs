@@ -318,15 +318,22 @@ export async function runSync(
       await prisma.user.update({ where: { id: user.id }, data: { historyBackfillComplete: true } });
     }
 
+    // Completion must reflect the sources that actually ran — bound
+    // ChessAccount rows sync regardless of the legacy historyProviders
+    // preference, so a chess.com backfill on a "lichess"-pref user would
+    // otherwise report complete after one batch and stall for weeks.
+    const completedSources: boolean[] = [];
+    if (doLichess) completedSources.push(lichessBackfillComplete);
+    if (doChess) completedSources.push(chessBackfillComplete);
+    const allSourcesComplete = completedSources.every(Boolean);
+
     return {
       ok: true,
       synced,
       totalGames,
       lastSyncedAt,
       lastGameCreatedAt: updatedUser.lastGameCreatedAt,
-      historyBackfillComplete:
-        (user.historyProviders === "chesscom" || lichessBackfillComplete) &&
-        (user.historyProviders === "lichess" || chessBackfillComplete),
+      historyBackfillComplete: allSourcesComplete,
       skipped: false,
     };
   } catch (err) {

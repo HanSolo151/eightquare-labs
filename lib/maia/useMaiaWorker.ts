@@ -4,6 +4,7 @@ export interface MaiaInferenceResult {
   topMoveIndex: number;
   topMoveUci: string;
   logitsMaia: Float32Array;
+  logitsValue: number | null;
 }
 
 export interface MaiaPrototypeMatch {
@@ -58,6 +59,7 @@ export function useMaiaWorker(enabled = true) {
             topMoveIndex: e.data.topMoveIndex,
             topMoveUci: e.data.topMoveUci,
             logitsMaia: e.data.logitsMaia,
+            logitsValue: typeof e.data.logitsValue === "number" ? e.data.logitsValue : null,
           });
         } else {
           pending.resolve(e.data.match);

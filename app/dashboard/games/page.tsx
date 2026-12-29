@@ -25,7 +25,7 @@ function resultLabel(result: string) {
 }
 
 interface GamesPageProps {
-  searchParams: Promise<{ page?: string | string[]; opening?: string | string[]; severity?: string | string[]; phase?: string | string[]; gameIds?: string | string[]; occurrences?: string | string[]; occurrenceCount?: string | string[]; source?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[]; opening?: string | string[]; severity?: string | string[]; phase?: string | string[]; gameIds?: string | string[]; occurrences?: string | string[]; occurrenceCount?: string | string[]; source?: string | string[]; view?: string | string[] }>;
 }
 
 export default function GamesPage(props: GamesPageProps) {
@@ -33,7 +33,7 @@ export default function GamesPage(props: GamesPageProps) {
 }
 
 async function GamesPageContent({ searchParams }: GamesPageProps) {
-  const [{ page: rawPage, opening: rawOpening, severity: rawSeverity, phase: rawPhase, gameIds: rawGameIds, occurrences: rawOccurrences, occurrenceCount: rawOccurrenceCount, source: rawSource }, session] = await Promise.all([searchParams, auth()]);
+  const [{ page: rawPage, opening: rawOpening, severity: rawSeverity, phase: rawPhase, gameIds: rawGameIds, occurrences: rawOccurrences, occurrenceCount: rawOccurrenceCount, source: rawSource, view: rawView }, session] = await Promise.all([searchParams, auth()]);
   const userId = getSessionUserId(session);
   if (!userId) return <EmptyState title="Session unavailable" detail="Sign in again to view your saved games." />;
 
@@ -67,13 +67,22 @@ async function GamesPageContent({ searchParams }: GamesPageProps) {
   const severity = severityValue === "low" || severityValue === "medium" || severityValue === "high" ? severityValue : undefined;
   const phase = phaseValue === "opening" || phaseValue === "middlegame" || phaseValue === "endgame" ? phaseValue : undefined;
   const source = await resolveSourceFilter(rawSource);
-  const data = await getGamesData(userId, requestedPage, { openingEco, severity, phase, gameIds }, false, source);
+  const viewValue = Array.isArray(rawView) ? rawView[0] : rawView;
+  // Flagged moments are the default view; ?view=all shows the full archive.
+  // Pattern-drill links (gameIds) always show their target games regardless.
+  const flaggedOnly = gameIds ? false : viewValue !== "all";
+  const data = await getGamesData(userId, requestedPage, { openingEco, severity, phase, gameIds, flaggedOnly }, false, source);
   const first = data.totalGames === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
   const last = Math.min(data.page * data.pageSize, data.totalGames);
 
   return (
     <div className="space-y-7 pb-12">
       <PageHeader eyebrow="Your games" title="Game library" description={<>Your saved games, ready to replay or explore.{openingEco ? ` Opening ${openingEco}.` : ""}{phase ? ` ${phase} phase.` : ""}{severity ? ` ${severity} priority moments.` : ""}{gameIds ? ` ${linkedPatternOccurrences} positions from this pattern.` : ""}</>} aside={<p className="text-xs tabular-nums text-neutral-400">{data.evaluatedGames.toLocaleString()} / {data.totalGames.toLocaleString()} analyzed</p>} />
+
+      {!gameIds && <nav aria-label="Game view" className="flex items-center gap-1 text-xs">
+        <Link href={gamesPageHref(1, openingEco, severity, phase, undefined, undefined, undefined, source)} className={`rounded-full px-3 py-1 ${flaggedOnly ? "bg-white/10 text-white" : "text-neutral-400 hover:text-white"}`}>Flagged</Link>
+        <Link href={gamesPageHref(1, openingEco, severity, phase, undefined, undefined, undefined, source, "all")} className={`rounded-full px-3 py-1 ${flaggedOnly ? "text-neutral-400 hover:text-white" : "bg-white/10 text-white"}`}>All games</Link>
+      </nav>}
 
       <details id="game-sync" className="group rounded-2xl border border-white/[0.08] bg-white/[0.025]">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 text-sm text-neutral-300 marker:content-none hover:text-white [&::-webkit-details-marker]:hidden">
@@ -87,12 +96,14 @@ async function GamesPageContent({ searchParams }: GamesPageProps) {
       </details>
 
       <Card className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-neutral-400">
-        <span>Showing <span className="text-white">{first}–{last}</span> of <span className="text-white">{data.totalGames}</span> saved games</span>
+        <span>Showing <span className="text-white">{first}–{last}</span> of <span className="text-white">{data.totalGames}</span> {flaggedOnly ? "games with flags" : "saved games"}</span>
         <span>Colored ticks mark flagged moves · open a game to review it</span>
       </Card>
 
       {data.games.length === 0 ? (
-        <EmptyState title="Your library is ready for a first game" detail="Open Manage your game archive above to connect a chess account and bring your games here." />
+        flaggedOnly
+          ? <EmptyState title="No flagged moments yet" detail="Flags appear as your games finish analysis. Check back shortly, or browse your full archive." actionHref={`/dashboard/games?view=all${source !== "all" ? `&source=${source}` : ""}`} actionLabel="View all games" />
+          : <EmptyState title="Your library is ready for a first game" detail="Open Manage your game archive above to connect a chess account and bring your games here." />
       ) : (
         <div className="space-y-3">
           {data.games.map((game) => {
@@ -139,15 +150,15 @@ async function GamesPageContent({ searchParams }: GamesPageProps) {
 
       {gameIds && <p className="text-xs text-neutral-500">Showing {linkedPatternOccurrences} of {totalPatternOccurrences} stored occurrences{totalPatternOccurrences > linkedPatternOccurrences ? " (link capped at 50)" : ""}.</p>}
       {data.totalPages > 1 && <nav aria-label="Game pages" className="flex items-center justify-between border-t border-white/10 pt-4 text-sm">
-        {data.page > 1 ? <Link href={gamesPageHref(data.page - 1, openingEco, severity, phase, gameIds, occurrenceValue, totalPatternOccurrences, source)} className="text-neutral-300 hover:text-white">← Newer</Link> : <span className="text-neutral-700">← Newer</span>}
+        {data.page > 1 ? <Link href={gamesPageHref(data.page - 1, openingEco, severity, phase, gameIds, occurrenceValue, totalPatternOccurrences, source, flaggedOnly ? undefined : "all")} className="text-neutral-300 hover:text-white">← Newer</Link> : <span className="text-neutral-700">← Newer</span>}
         <span className="text-xs tabular-nums text-neutral-500">Page {data.page} / {data.totalPages}</span>
-        {data.page < data.totalPages ? <Link href={gamesPageHref(data.page + 1, openingEco, severity, phase, gameIds, occurrenceValue, totalPatternOccurrences, source)} className="text-neutral-300 hover:text-white">Older →</Link> : <span className="text-neutral-700">Older →</span>}
+        {data.page < data.totalPages ? <Link href={gamesPageHref(data.page + 1, openingEco, severity, phase, gameIds, occurrenceValue, totalPatternOccurrences, source, flaggedOnly ? undefined : "all")} className="text-neutral-300 hover:text-white">Older →</Link> : <span className="text-neutral-700">Older →</span>}
       </nav>}
     </div>
   );
 }
 
-function gamesPageHref(page: number, openingEco?: string, severity?: string, phase?: string, gameIds?: string[], occurrences?: string, occurrenceCount?: number, source: "all" | "lichess" | "chesscom" = "all") {
+function gamesPageHref(page: number, openingEco?: string, severity?: string, phase?: string, gameIds?: string[], occurrences?: string, occurrenceCount?: number, source: "all" | "lichess" | "chesscom" = "all", view?: string) {
   const params = new URLSearchParams({ page: String(page) });
   if (openingEco) params.set("opening", openingEco);
   if (severity) params.set("severity", severity);
@@ -156,9 +167,10 @@ function gamesPageHref(page: number, openingEco?: string, severity?: string, pha
   if (occurrences) params.set("occurrences", occurrences);
   if (occurrenceCount !== undefined) params.set("occurrenceCount", String(occurrenceCount));
   if (source !== "all") params.set("source", source);
+  if (view) params.set("view", view);
   return `/dashboard/games?${params.toString()}`;
 }
 
-function EmptyState({ title, detail }: { title: string; detail: string }) {
-  return <Card variant="dashed" className="px-6 py-12 text-center"><p className="text-lg">{title}</p><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-500">{detail}</p></Card>;
+function EmptyState({ title, detail, actionHref, actionLabel }: { title: string; detail: string; actionHref?: string; actionLabel?: string }) {
+  return <Card variant="dashed" className="px-6 py-12 text-center"><p className="text-lg">{title}</p><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-500">{detail}</p>{actionHref && actionLabel && <p className="mt-4"><Link href={actionHref} className="text-sm text-sky-300 hover:text-sky-200">{actionLabel} →</Link></p>}</Card>;
 }
