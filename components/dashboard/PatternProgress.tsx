@@ -2,6 +2,7 @@ import type { PatternProgressDelta } from "@/lib/dashboard/getSignatureSignals";
 import ClaimCard from "@/components/dashboard/ClaimCard";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
+import Eyebrow from "@/components/ui/Eyebrow";
 
 const TREND_STYLE = {
   improving: "text-pos",
@@ -80,7 +81,7 @@ export default function PatternProgress({ items }: { items: PatternProgressDelta
   const [featured, ...secondary] = ranked;
 
   return <Card className="p-5 sm:p-6">
-    <p className="text-[10px] uppercase tracking-[0.2em] text-mute">After spar practice</p>
+    <Eyebrow>After spar practice</Eyebrow>
     <h2 className="mt-2 text-lg font-medium">Practice follow-through</h2>
     <p className="mt-1 text-xs leading-5 text-mute">Revisit the games behind a recurring pattern, then practice from a position you recognize.</p>
     {featured ? <div className="mt-5">

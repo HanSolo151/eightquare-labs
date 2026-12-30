@@ -6,6 +6,7 @@ import type { Key } from "chessground/types";
 import PositionSpar from "./PositionSpar";
 import ChessgroundBoard from "./ChessgroundBoard";
 import ComparePanel from "./ComparePanel";
+import GameQualityBar from "./GameQualityBar";
 import LiveGameContext from "./LiveGameContext";
 import { useMaiaWorker } from "@/lib/maia/useMaiaWorker";
 import { rerankMoves } from "@/lib/maia/rerank";
@@ -48,6 +49,7 @@ export default function GameReplay({
   initialFen,
   pgn,
   showSparControls = true,
+  persistSparResolution = true,
 }: {
   gameId: string;
   moves: string[];
@@ -63,6 +65,7 @@ export default function GameReplay({
   initialFen?: string;
   pgn?: string;
   showSparControls?: boolean;
+  persistSparResolution?: boolean;
 }) {
   const replayMoves = useMemo(() => {
     if (!pgn) return moves;
@@ -267,7 +270,7 @@ export default function GameReplay({
           humanRating={humanRating}
           opponentUsername={opponentUsername}
           effectiveRatingFires={effectiveRatingFires}
-          resolution={currentFlag ? { gameId, ply: currentFlag.ply } : null}
+          resolution={persistSparResolution && currentFlag ? { gameId, ply: currentFlag.ply } : null}
           autoStart
           prewarmMaia={showSparControls}
           prewarmMimic={showSparControls}
@@ -284,6 +287,7 @@ export default function GameReplay({
         </nav>
         <EvalBar evalPoints={evalPoints} ply={ply} maia={maiaView} />
         {activeMode === "review" && <EvalTimeline moves={replayMoves} flags={visibleFlags} evalPoints={evalPoints} selectedPly={ply} onJump={setPly} />}
+        {activeMode === "review" && <GameQualityBar moves={replayMoves} evalPoints={evalPoints} playerColor={playerColor} selectedPly={ply} onJump={setPly} />}
         {(activeMode === "review" || activeMode === "spar") && <Card variant="muted">
           <div className="flex items-center justify-between gap-3">
             <div><p className="text-xs uppercase tracking-widest text-mute">Move list</p><p className="mt-1 text-xs text-mute">{activeMode === "spar" ? "Select a move to restart Spar from before that move." : "Flagged moves open before the decision so you can play that position."}</p></div>

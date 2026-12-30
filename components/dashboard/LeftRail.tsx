@@ -77,7 +77,7 @@ export function LeftRail() {
         {items.map(({ href, label, icon }) => {
           const active = isActive(href, hydratedPathname);
           return <Link key={href} href={href} aria-label={label} aria-current={active ? "page" : undefined} title={!expanded ? label : undefined}
-            className={`group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm transition-colors ${href === "/dashboard/signature" ? "mt-2 border-t border-line pt-2" : ""} ${active ? "bg-panel text-ink shadow-[inset_2px_0_0_#f5c842]" : "text-mute hover:bg-card hover:text-ink"} ${expanded ? "justify-start" : "justify-center"}`}>
+            className={`group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm transition-colors ${href === "/dashboard/signature" ? "mt-2 border-t border-line pt-2" : ""} ${active ? "bg-panel text-ink shadow-[inset_2px_0_0_var(--gold)]" : "text-mute hover:bg-card hover:text-ink"} ${expanded ? "justify-start" : "justify-center"}`}>
             <RailIcon name={icon} />
             {expanded && <span>{label}</span>}
             {!expanded && <span className="pointer-events-none absolute left-full z-50 ml-2 whitespace-nowrap rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs text-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{label}</span>}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import Toggle from "@/components/ui/Toggle";
+import Eyebrow from "@/components/ui/Eyebrow";
 import BlindSpotHeatmap from "@/components/dashboard/BlindSpotHeatmap";
 import { heatmapDrilldownHref, type PatternsHeatmap } from "@/lib/patterns/getPatternsData";
 import type { BiasData, HeatmapTheme } from "@/lib/bias/getBiasData";
@@ -29,7 +30,7 @@ const SEVERITY_STYLE = {
 function PhaseSeverity({ heatmap }: { heatmap: PatternsHeatmap }) {
   const maxFlags = Math.max(1, ...PHASES.flatMap((phase) => SEVERITIES.map((severity) => heatmap[phase][severity])));
   return <section>
-    <p className="text-[10px] uppercase tracking-[0.2em] text-mute">Flag distribution</p>
+    <Eyebrow>Flag distribution</Eyebrow>
     <h2 className="mt-2 text-lg font-medium">Phase × severity</h2>
     <p className="mt-1 text-xs leading-5 text-mute">Flag counts per phase and severity — click a cell to filter the archive. Raw counts, not rates.</p>
     <div className="mt-6 grid grid-cols-[minmax(96px,1fr)_repeat(3,minmax(48px,0.7fr))] gap-2 text-center">
@@ -54,7 +55,7 @@ export default function BlindSpotsExplorer({ bias, heatmap }: { bias: BiasData; 
   return <div className="space-y-5">
     <Toggle value={activeTab} options={TABS.map((tab) => ({ value: tab.id, label: tab.label }))} onChange={setActiveTab} ariaLabel="Pattern views" />
     {activeTheme ? <section>
-      <p className="text-[10px] uppercase tracking-[0.2em] text-mute">Spatial tendencies</p>
+      <Eyebrow>Spatial tendencies</Eyebrow>
       <h2 className="mt-2 text-lg font-medium">{TABS.find((tab) => tab.id === activeTheme)?.label}</h2>
       <p className="mb-5 mt-1 text-xs leading-5 text-mute">Square-level move and flag patterns. Hover or focus a square for its counts and linked games.</p>
       <BlindSpotHeatmap key={activeTheme} data={bias} initialTheme={activeTheme} showThemeControls={false} />

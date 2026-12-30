@@ -3,13 +3,16 @@ import { Suspense } from "react";
 import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getDashboardData } from "@/lib/dashboard/getDashboardData";
-import { getPersonalRecords } from "@/lib/dashboard/getSignatureSignals";
+import { getAntiSignature, getPersonalRecords, getWhatChanged } from "@/lib/dashboard/getSignatureSignals";
 import { getPatternsData } from "@/lib/patterns/getPatternsData";
 import { resolveSourceFilter } from "@/lib/dashboard/sourceFilter.server";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
 import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
 import SignatureShareCard from "@/components/dashboard/SignatureShareCard";
+import AntiSignatureCard from "@/components/dashboard/AntiSignatureCard";
+import WhatChangedCard from "@/components/dashboard/WhatChangedCard";
+import Eyebrow from "@/components/ui/Eyebrow";
 
 const phases = ["opening", "middlegame", "endgame"] as const;
 
@@ -30,16 +33,18 @@ async function ProgressPageContent({ searchParams }: { searchParams: Promise<{ s
   const [query, userId] = await Promise.all([searchParams, auth().then((session) => getSessionUserId(session))]);
   if (!userId) return <p className="text-sm text-mute">Sign in to explore your progress.</p>;
   const source = await resolveSourceFilter(query.source);
-  const [data, patterns, records] = await Promise.all([
+  const [data, patterns, records, antiSignature, whatChanged] = await Promise.all([
     getDashboardData(userId, source),
     getPatternsData(userId, source),
     getPersonalRecords(userId, source),
+    getAntiSignature(userId, source),
+    getWhatChanged(userId, source),
   ]);
 
   if (!data || !patterns || !records) {
     return <p className="text-sm text-mute">Your progress is still getting ready. Refresh in a moment.</p>;
   }
-  const milestoneCount = [records.biggestComeback, records.longestWin, records.bestWinVsHigherRated].filter(Boolean).length;
+  const milestoneCount = [records.biggestComeback, records.longestWin, records.bestWinVsHigherRated, records.mostAccurateGame, records.fastestMate].filter(Boolean).length;
 
   return <div className="space-y-7 pb-12">
     <PageHeader
@@ -57,11 +62,14 @@ async function ProgressPageContent({ searchParams }: { searchParams: Promise<{ s
 
     {patterns.weaknessPatterns[0] && <Card variant="muted" className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-mute">A thought from your games</p>
+        <Eyebrow>A thought from your games</Eyebrow>
         <p className="mt-2 text-sm leading-6 text-ink">{patterns.weaknessPatterns[0].description}</p>
       </div>
       <Link href="/dashboard/signature/patterns" className="shrink-0 text-sm text-gold-ink hover:text-ink">Explore patterns <span aria-hidden="true">→</span></Link>
     </Card>}
+
+    <AntiSignatureCard data={antiSignature} />
+    <WhatChangedCard data={whatChanged} />
 
     <section>
       <div className="mb-3">
@@ -82,7 +90,7 @@ async function ProgressPageContent({ searchParams }: { searchParams: Promise<{ s
 
 function Snapshot({ label, value, detail }: { label: string; value: string; detail: string }) {
   return <Card variant="muted" className="p-4 sm:p-5">
-    <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-mute">{label}</p>
+    <Eyebrow>{label}</Eyebrow>
     <p className="mt-2 font-mono text-3xl font-medium tabular-nums tracking-tight text-ink">{value}</p>
     <p className="mt-1 text-xs text-mute">{detail}</p>
   </Card>;

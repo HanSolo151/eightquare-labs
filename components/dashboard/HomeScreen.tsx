@@ -9,8 +9,9 @@ import { loadProfile } from "@/lib/profile-cache";
 import PageHeader from "@/components/ui/PageHeader";
 import Pill from "@/components/ui/Pill";
 import Card from "@/components/ui/Card";
+import Callout from "@/components/ui/Callout";
 import DailyPuzzle from "@/components/dashboard/DailyPuzzle";
-import BlindSpotHeatmap from "@/components/dashboard/BlindSpotHeatmap";
+import BlindSpotHeatmap, { gamesHref } from "@/components/dashboard/BlindSpotHeatmap";
 
 interface HomeSummary {
   resolvedKeys: string[];
@@ -94,6 +95,10 @@ export default function HomeScreen({ userId }: { userId: string }) {
   const weekTotal = 7;
   const weekDone = Math.min(summary?.weeklyResolvedCount ?? 0, weekTotal);
   const streak = summary?.streakDays ?? 0;
+  const nemesisView = profile?.nemesisSquare
+    ? profile.heatmapData.squares.blunderDensity.find((square) => square.square === profile.nemesisSquare) ?? null
+    : null;
+  const nemesisHref = nemesisView ? gamesHref(nemesisView) : null;
 
   return <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="mx-auto max-w-6xl pb-12">
     <PageHeader
@@ -121,7 +126,7 @@ export default function HomeScreen({ userId }: { userId: string }) {
       </div>
       {!summary ? <Card variant="muted" className="p-6 text-sm text-mute">Loading today&apos;s position…</Card>
         : summary.dailyTrackingAvailable === false
-          ? <Card role="status" className="border-gold/20 bg-gold/[0.04] p-4 text-xs leading-5 text-gold-ink/80">Daily Puzzle is getting a tune-up. Positions from your saved games are still in Play.</Card>
+          ? <Callout role="status" tone="primary" label="Daily puzzle">is getting a tune-up — positions from your saved games are still in Play.</Callout>
           : summary.dailyPuzzle
             ? <DailyPuzzle key={`${summary.dailyPuzzle.gameId}:${summary.dailyPuzzle.ply}`} puzzle={summary.dailyPuzzle} />
             : <Card variant="dashed" className="px-5 py-7">
@@ -157,7 +162,9 @@ export default function HomeScreen({ userId }: { userId: string }) {
         <div>
           <h2 className="text-lg font-medium text-ink">
             {profile.nemesisSquare
-              ? <>Your nemesis square is <span className="font-mono text-gold-ink">{profile.nemesisSquare}</span></>
+              ? <>Your nemesis square is {nemesisHref
+                  ? <Link href={nemesisHref} className="font-mono text-gold-ink underline-offset-2 hover:underline">{profile.nemesisSquare}</Link>
+                  : <span className="font-mono text-gold-ink">{profile.nemesisSquare}</span>}</>
               : "Where your games go wrong"}
           </h2>
         </div>
@@ -169,7 +176,7 @@ export default function HomeScreen({ userId }: { userId: string }) {
 
     <div className="min-w-0 space-y-10">
     {summary && <section aria-label="Weekly practice" className="flex flex-wrap items-center gap-x-6 gap-y-3">
-      <p className="w-32 shrink-0 text-[11px] font-medium uppercase tracking-[0.2em] text-mute">This week</p>
+      <p className="w-32 shrink-0 text-[10px] font-medium uppercase tracking-[0.2em] text-mute">This week</p>
       <div className="h-1.5 min-w-40 flex-1 overflow-hidden rounded-full bg-panel" role="progressbar" aria-label="Positions resolved this week" aria-valuemin={0} aria-valuemax={weekTotal} aria-valuenow={weekDone}>
         <div className="h-full rounded-full bg-gold/80 transition-[width]" style={{ width: `${(weekDone / weekTotal) * 100}%` }} />
       </div>
@@ -198,15 +205,15 @@ export default function HomeScreen({ userId }: { userId: string }) {
       </div>
       <dl className="mt-4 grid grid-cols-3 gap-3">
         <div>
-          <dt className="text-[10px] uppercase tracking-[0.18em] text-mute">Analyzed</dt>
+          <dt className="text-[10px] font-medium uppercase tracking-[0.2em] text-mute">Analyzed</dt>
           <dd className="mt-1 font-mono text-lg tabular-nums text-ink">{summary.evaluatedGames}<span className="text-mute">/{summary.totalGames}</span></dd>
         </div>
         <div>
-          <dt className="text-[10px] uppercase tracking-[0.18em] text-mute">Flagged</dt>
+          <dt className="text-[10px] font-medium uppercase tracking-[0.2em] text-mute">Flagged</dt>
           <dd className="mt-1 font-mono text-lg tabular-nums text-ink">{unresolvedFlags.length}</dd>
         </div>
         <div>
-          <dt className="text-[10px] uppercase tracking-[0.18em] text-mute">This week</dt>
+          <dt className="text-[10px] font-medium uppercase tracking-[0.2em] text-mute">This week</dt>
           <dd className="mt-1 font-mono text-lg tabular-nums text-ink">{weekDone}<span className="text-mute">/{weekTotal}</span></dd>
         </div>
       </dl>

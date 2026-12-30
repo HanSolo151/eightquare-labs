@@ -201,7 +201,6 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
   const [progressionFeedbackKey, setProgressionFeedbackKey] = useState<string | null>(null);
   const [activeProgressionLine, setActiveProgressionLine] = useState<ProgressionLine | null>(null);
   const [sparFromProgressionFen, setSparFromProgressionFen] = useState<string | null>(null);
-  const [layoutMode, setLayoutMode] = useState<"centered" | "right">("centered");
   const progressionRequestRef = useRef(0);
   // Continuations generate automatically for the current position (cache
   // hit or fresh Stockfish+Maia run); the button remains for forced
@@ -401,43 +400,7 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
     {error && <p role="status" className="mb-4 text-sm text-gold-ink">{error}. Available lines are shown below.</p>}
     {invalidPly !== null && <p role="status" className="mb-3 text-xs text-gold-ink">The saved move list is invalid at ply {invalidPly + 1}; replay stops before that move.</p>}
     <div className="mx-auto w-full max-w-6xl">
-      <div className="mb-4 flex justify-end">
-        <div role="group" aria-label="Replay layout" className="inline-flex rounded-full border border-line bg-card p-1">
-          <button type="button" aria-pressed={layoutMode === "centered"} onClick={() => setLayoutMode("centered")} className={`rounded-full px-3 py-1.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${layoutMode === "centered" ? "bg-panel text-ink" : "text-mute hover:text-ink"}`}>Centered board</button>
-          <button type="button" aria-pressed={layoutMode === "right"} onClick={() => setLayoutMode("right")} className={`rounded-full px-3 py-1.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${layoutMode === "right" ? "bg-panel text-ink" : "text-mute hover:text-ink"}`}>Board right</button>
-        </div>
-      </div>
-      {layoutMode === "centered" ? <>
-        <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)_minmax(0,1fr)] lg:gap-6">
-          <div className="order-1 mx-auto w-full max-w-[600px] lg:order-none lg:col-start-2" style={{ width: "min(600px, 70vh, 100%)" }}>
-            <MoveNavigation className="mb-3" currentPly={currentPly} totalPlies={moment.moves.length} movingColor={movingColor} onNavigate={navigateToPly} />
-            <ChessgroundBoard fen={currentFen} orientation={moment.playerColor} maxSize={600}
-              ghostLayers={lines && !isGameFinished ? [
-                ...(lines[1]?.fen ? [{ fen: lines[1].fen, tint: "#60a5fa", label: "Stockfish" }] : []),
-                ...(lines[2]?.fen && lines[2].fen !== lines[1]?.fen ? [{ fen: lines[2].fen, tint: "#f472b6", label: "Maia" }] : []),
-              ] : undefined}
-              ghostArrows={lines && !isGameFinished ? [
-                ...(lines[1]?.from && lines[1]?.to ? [{ from: lines[1].from, to: lines[1].to, tint: "#60a5fa", label: "Stockfish" }] : []),
-                ...(lines[2]?.from && lines[2]?.to ? [{ from: lines[2].from, to: lines[2].to, tint: "#f472b6", label: "Maia" }] : []),
-              ] : undefined} />
-          </div>
-          <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1">
-            {lines && !isGameFinished ? <PredictionPanel label="Stockfish ? engine pick" san={lines[1]?.san ?? null} evaluation={lines[1]?.playerEval ?? null} tone="sky" /> : <Card variant="muted" className="min-h-[180px] p-4"><p role="status" className="text-sm text-mute">{isGameFinished ? "Game finished" : "Loading Stockfish?"}</p></Card>}
-          </div>
-          <div className="order-3 lg:order-none lg:col-start-3 lg:row-start-1">
-            {lines && !isGameFinished ? <PredictionPanel label={`Typical ${maiaRating ?? "unknown"}-rated player`} san={lines[2]?.san ?? null} evaluation={lines[2]?.playerEval ?? null} tone="amber" /> : <Card variant="muted" className="min-h-[180px] p-4"><p role="status" className="text-sm text-mute">{isGameFinished ? "No next move to predict" : "Loading Maia?"}</p></Card>}
-          </div>
-        </div>
-        {isGameFinished && <p role="status" className="mt-3 text-center text-sm text-mute">There are no next moves to predict from this position.</p>}
-        {lines && !isGameFinished && <div className="mt-4 flex flex-col items-center gap-3 border-t border-line pt-3">
-          <MoveGuide currentSan={currentSan} predictionsAgree={predictionsAgree} />
-          <div className="flex flex-wrap justify-center gap-2">
-            {currentPly === moment.ply && <Button type="button" onClick={() => setAutopsyOpen(true)}>Position notes</Button>}
-            <Button type="button" onClick={() => setCompareOpen(true)}>Compare boards</Button>
-            {startHref && <Button href={startHref} variant="primary">Start this spar</Button>}
-          </div>
-        </div>}
-      </> : <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)] lg:gap-6">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,600px)] lg:gap-6">
         <aside aria-label="Position analysis" className="order-2 space-y-4 lg:order-none lg:col-start-1 lg:row-start-1">
           {lines && !isGameFinished ? <>
             <PredictionPanel label="Stockfish ? engine pick" san={lines[1]?.san ?? null} evaluation={lines[1]?.playerEval ?? null} tone="sky" />
@@ -462,7 +425,7 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
               ...(lines[2]?.from && lines[2]?.to ? [{ from: lines[2].from, to: lines[2].to, tint: "#f472b6", label: "Maia" }] : []),
             ] : undefined} />
         </div>
-      </div>}
+      </div>
     </div>
     {autopsyOpen && typeof document !== "undefined" && createPortal(
       <div className="ghost-share-overlay fixed inset-0 z-[1200] overflow-y-auto bg-black/85 p-4 sm:p-8" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAutopsyOpen(false); }}>

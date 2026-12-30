@@ -317,9 +317,9 @@ export default function ConnectAccountsModal({
           <div className="space-y-3 rounded-2xl border border-line bg-card p-4 sm:col-span-2">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium">Import a PGN</h3>
-              <span className="rounded-full bg-panel px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-mute">No account needed</span>
+              <span className="rounded-full bg-panel px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-mute">Adds to your archive</span>
             </div>
-            <p className="text-xs text-mute">Paste a game from Chess.com, Lichess, or any PGN source. Which side did you play?</p>
+            <p className="text-xs text-mute">Paste a game from Chess.com, Lichess, or any PGN source. Which side did you play? Analyzing without an account? <a href="/pgn" className="text-gold-ink hover:underline">Open the PGN lab →</a></p>
             <div className="flex gap-2">
               {(["white", "black"] as const).map((color) => (
                 <button

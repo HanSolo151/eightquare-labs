@@ -13,6 +13,8 @@ export interface OpeningRow {
   flagCount: number;
   avgCpLoss: number;
   flagDensity: number;
+  captureRate: number;
+  checkRate: number;
   dangerScore: number;
   badge: DangerBadge;
   sparkline: { moveNumber: number; avgCpLoss: number }[];
@@ -87,11 +89,29 @@ export async function getOpeningsData(userId: string, opponentUsername?: string,
       lossesByMove.set(move.moveNumber, bucket);
     }
     const flagCount = aggregate.flags.size;
+    // Style axes for the constellation: share of the player's own moves that
+    // are captures (x = aggression proxy) or give check (y = forcing proxy).
+    let playerMoveCount = 0;
+    let captureCount = 0;
+    let checkCount = 0;
+    for (const game of aggregate.games) {
+      const moves = Array.isArray(game.moves) ? game.moves : [];
+      for (let ply = 0; ply < moves.length; ply++) {
+        if ((ply % 2 === 0) !== (game.playerColor === "white")) continue;
+        const san = moves[ply];
+        if (typeof san !== "string") continue;
+        playerMoveCount++;
+        if (san.includes("x")) captureCount++;
+        if (san.includes("+") || san.includes("#")) checkCount++;
+      }
+    }
     return [{
       name: aggregate.name, eco: aggregate.eco, gamesPlayed,
       winRate: aggregate.wins / gamesPlayed, lossRate: aggregate.losses / gamesPlayed,
       flagCount, avgCpLoss: ownMoves ? totalCpLoss / ownMoves : 0,
       flagDensity: gamesPlayed ? flagCount / gamesPlayed : 0,
+      captureRate: playerMoveCount ? captureCount / playerMoveCount : 0,
+      checkRate: playerMoveCount ? checkCount / playerMoveCount : 0,
       sparkline: [...lossesByMove.entries()].sort(([a], [b]) => a - b)
         .map(([moveNumber, bucket]) => ({ moveNumber, avgCpLoss: bucket.total / bucket.count })),
     }];

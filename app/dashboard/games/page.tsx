@@ -9,6 +9,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
 import Pill from "@/components/ui/Pill";
 import Button from "@/components/ui/Button";
+import TextLink from "@/components/ui/TextLink";
 import { SyncPanel } from "@/components/dashboard/SyncPanel";
 import HistoryPreferences from "@/components/dashboard/HistoryPreferences";
 
@@ -172,5 +173,5 @@ function gamesPageHref(page: number, openingEco?: string, severity?: string, pha
 }
 
 function EmptyState({ title, detail, actionHref, actionLabel }: { title: string; detail: string; actionHref?: string; actionLabel?: string }) {
-  return <Card variant="dashed" className="px-6 py-12 text-center"><p className="text-lg">{title}</p><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-mute">{detail}</p>{actionHref && actionLabel && <p className="mt-4"><Link href={actionHref} className="text-sm text-info hover:text-info">{actionLabel} →</Link></p>}</Card>;
+  return <Card variant="dashed" className="px-6 py-12 text-center"><p className="text-lg font-medium text-ink">{title}</p><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-mute">{detail}</p>{actionHref && actionLabel && <p className="mt-4"><TextLink href={actionHref} size="sm">{actionLabel} →</TextLink></p>}</Card>;
 }

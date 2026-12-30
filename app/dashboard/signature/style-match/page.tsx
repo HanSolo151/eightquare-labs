@@ -12,6 +12,7 @@ import type { EvalPoint } from "@/types";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
 import PageHeader from "@/components/ui/PageHeader";
 import Card from "@/components/ui/Card";
+import Callout from "@/components/ui/Callout";
 import Button from "@/components/ui/Button";
 
 const PAGE_SIZE = 10;
@@ -110,7 +111,7 @@ async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: 
   return <div className="space-y-7 pb-12">
     <PageHeader eyebrow="Progress / style" title="Style Match" description="Explore which historic players share patterns with one of your wins, across the opening, middlegame, and endgame." aside={<span className="text-xs tabular-nums text-mute">{totalStyleMatchGames.toLocaleString()} saved wins</span>} />
 
-    {!profileReady && <Card role="status" className="border-gold/20 bg-gold/[0.04] text-xs text-gold-ink">The style library is not available right now.</Card>}
+    {!profileReady && <Callout role="status" tone="primary" label="Style library">isn&apos;t available right now — check back soon.</Callout>}
     {totalStyleMatchGames === 0 ? <Card variant="dashed" className="px-6 py-12 text-center">
       <p className="text-lg">No wins in your archive yet</p>
       <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-mute">Save a few wins to your archive and they&apos;ll be ready to explore here.</p>

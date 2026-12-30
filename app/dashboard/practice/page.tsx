@@ -13,6 +13,8 @@ import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback"
 import PageHeader from "@/components/ui/PageHeader";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
+import CardHeader from "@/components/ui/CardHeader";
+import Eyebrow from "@/components/ui/Eyebrow";
 import Pill from "@/components/ui/Pill";
 
 export default function PracticePage({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
@@ -56,7 +58,7 @@ async function DashboardPageContent({ searchParams }: { searchParams: Promise<{ 
     <Card>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-widest text-mute">Your practice rhythm</p>
+          <Eyebrow>Your practice rhythm</Eyebrow>
           <h2 className="mt-1 text-lg font-medium text-ink">{!progress.trackingAvailable ? "Practice history is unavailable" : progress.flagged ? `${progress.resolved} of ${progress.flagged} positions revisited` : "Your first position is waiting"}</h2>
         </div>
         {progress.trackingAvailable && <p className="font-mono text-xs tabular-nums text-mute">{progress.total} to revisit</p>}
@@ -70,8 +72,7 @@ async function DashboardPageContent({ searchParams }: { searchParams: Promise<{ 
     </Card>
 
     {progress.items.length > 0 && <Card>
-      <p className="text-xs uppercase tracking-widest text-mute">Positions to revisit</p>
-      <p className="mt-1 text-xs text-mute">Resolved positions are hidden from this list.</p>
+      <CardHeader eyebrow="Queue" title="Positions to revisit" detail="Resolved positions are hidden from this list." />
       <ol className="mt-3 divide-y divide-line">
         {progress.items.map((item) => <li key={`${item.gameId}:${item.ply}`}>
           <Link href={`/dashboard/games/${encodeURIComponent(item.gameId)}/ghost?ply=${item.ply}`} className="flex items-center justify-between gap-3 py-3 text-sm text-ink hover:text-ink">

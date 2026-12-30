@@ -34,7 +34,7 @@ function squaresInBoardOrder(squares: SquareView[]) {
   });
 }
 
-function gamesHref(square: SquareView) {
+export function gamesHref(square: SquareView) {
   if (!square.flaggedPositions.length) return null;
   const positions = square.flaggedPositions.slice(0, 50);
   const params = new URLSearchParams({

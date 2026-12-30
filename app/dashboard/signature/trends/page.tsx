@@ -15,6 +15,7 @@ import ComebackIndex from "@/components/dashboard/ComebackIndex";
 import BlunderHour from "@/components/dashboard/BlunderHour";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
 import PageHeader from "@/components/ui/PageHeader";
+import CardHeader from "@/components/ui/CardHeader";
 import Pill from "@/components/ui/Pill";
 import Card from "@/components/ui/Card";
 
@@ -47,9 +48,7 @@ async function FormPageContent({ searchParams }: { searchParams: Promise<{ sourc
 
     <Card as="section" className="grid gap-6 p-5 xl:grid-cols-[1.15fr_0.85fr]">
       <section>
-        <p className="text-[10px] uppercase tracking-[0.2em] text-mute">Engine review over time</p>
-        <h2 className="mt-2 text-lg font-medium">Evaluation changes in recent games</h2>
-        <p className="mt-1 text-xs leading-5 text-mute">Compares recent engine-marked positions with earlier ones. It needs three from each period; small changes appear steady.</p>
+        <CardHeader eyebrow="Engine review over time" title="Evaluation changes in recent games" detail="Compares recent engine-marked positions with earlier ones. It needs three from each period; small changes appear steady." />
         {cpLossTrend ? <div className="mt-4 flex flex-wrap items-center gap-3">
           <Pill variant={cpLossTrend.trend === "improving" ? "positive" : cpLossTrend.trend === "worsening" ? "negative" : "neutral"}>{cpLossTrend.trend === "improving" ? "↓ Smaller changes" : cpLossTrend.trend === "worsening" ? "↑ Larger changes" : "→ Steady"}</Pill>
           <p className="text-xs text-mute">Previous {cpLossTrend.previousAvgCp} cp ({cpLossTrend.previousCount} moves) → recent {cpLossTrend.recentAvgCp} cp ({cpLossTrend.recentCount} moves)</p>
@@ -57,9 +56,7 @@ async function FormPageContent({ searchParams }: { searchParams: Promise<{ sourc
       </section>
 
       <section className="xl:border-l xl:border-line xl:pl-6">
-        <p className="text-[10px] uppercase tracking-[0.2em] text-mute">Tempo profile</p>
-        <h2 className="mt-2 text-lg font-medium">Your pace by phase</h2>
-        <p className="mt-1 text-xs leading-5 text-mute">Average time per move, in games that had a clock.</p>
+        <CardHeader eyebrow="Tempo profile" title="Your pace by phase" detail="Average time per move, in games that had a clock." />
         <div className="mt-6 space-y-4">
           {PHASES.map((phase) => {
             const seconds = profile?.avgMoveTimeSecByPhase[phase] ?? null;
@@ -82,9 +79,7 @@ async function FormPageContent({ searchParams }: { searchParams: Promise<{ sourc
     </div>
     <MostExpensiveMove move={mostExpensiveMove} />
     {ambientPace && <Card>
-      <p className="text-[10px] uppercase tracking-[0.2em] text-mute">Evaluation runs · this month (UTC)</p>
-      <h2 className="mt-2 text-lg font-medium">Positions with a few interesting turns</h2>
-      <p className="mt-1 text-xs leading-5 text-mute">Flagged moves grouped by opening and phase across your evaluated games. Clock data isn&apos;t used to guess tilt.</p>
+      <CardHeader eyebrow="Evaluation runs · this month (UTC)" title="Positions with a few interesting turns" detail="Flagged moves grouped by opening and phase across your evaluated games. Clock data isn't used to guess tilt." />
       <p className="mt-4 text-sm text-ink">Seen in <strong className="font-semibold text-pos">{ambientPace.gameCount} games</strong>, most often in {ambientPace.openingName} during the {ambientPace.phase}.</p>
     </Card>}
   </div>;

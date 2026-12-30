@@ -6,14 +6,15 @@ import type { DrilldownNode } from "@/lib/openings/getOpeningDrilldown";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Pill from "@/components/ui/Pill";
+import CardHeader from "@/components/ui/CardHeader";
+import Eyebrow from "@/components/ui/Eyebrow";
 
 export function OpeningDrilldownClient({ nodes, initialNode }: { nodes: DrilldownNode[]; initialNode: DrilldownNode | null }) {
   const [selected, setSelected] = useState(initialNode);
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,420px)]">
       <Card variant="muted" className="p-5">
-        <p className="text-xs uppercase tracking-widest text-mute">Your moves in this opening</p>
-        <p className="mt-2 text-xs text-mute">Select a move to start a spar from the position just before it.</p>
+        <CardHeader eyebrow="Opening path" title="Your moves in this opening" detail="Select a move to start a spar from the position just before it." />
         {nodes.length === 0 ? <p className="mt-4 text-sm text-mute">No player moves found in the first 14 plies.</p> : (
           <ol className="mt-4 space-y-2">
             {nodes.map((node) => {
@@ -30,7 +31,7 @@ export function OpeningDrilldownClient({ nodes, initialNode }: { nodes: Drilldow
         )}
       </Card>
       {selected ? <Card variant="muted" className="sm:p-5">
-        <p className="mb-3 text-xs uppercase tracking-widest text-mute">Spar from before {selected.san}</p>
+        <Eyebrow className="mb-3">Spar from before {selected.san}</Eyebrow>
         <PositionSpar fen={selected.fenBefore} humanColor={selected.playerColor} maiaRating={selected.maiaRating} humanRating={selected.humanRating} opponentUsername={selected.opponentUsername} effectiveRatingFires={selected.effectiveRatingFires} resolution={selected.resolutionTarget} />
       </Card> : <Card variant="dashed" className="text-sm text-mute">No replayable positions in this opening.</Card>}
     </div>

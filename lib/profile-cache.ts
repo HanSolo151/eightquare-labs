@@ -362,7 +362,7 @@ export function connectLichess(callbackUrl = "/dashboard/home") {
   return signIn("lichess", { callbackUrl });
 }
 
-export async function analyzePgn(pgnText: string): Promise<PgnSessionResult> {
+export async function analyzePgn(pgnText: string, playerColor: "white" | "black" = "white"): Promise<PgnSessionResult> {
   if (!pgnText.trim()) throw new Error("Paste a PGN game to analyze.");
   requireBrowser();
 
@@ -377,11 +377,14 @@ export async function analyzePgn(pgnText: string): Promise<PgnSessionResult> {
   const headers = Object.fromEntries(
     Object.entries(chess.getHeaders()).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
   );
-  const result = headers.Result === "1-0" ? "win" : headers.Result === "0-1" ? "loss" : "draw";
+  const whiteResult = headers.Result === "1-0" ? "win" : headers.Result === "0-1" ? "loss" : "draw";
+  const result = playerColor === "white"
+    ? whiteResult
+    : whiteResult === "win" ? "loss" : whiteResult === "loss" ? "win" : "draw";
   const id = `pgn-${crypto.randomUUID()}`;
   const parsedGame: ParsedGame = {
     id,
-    playerColor: "white",
+    playerColor,
     opponentUsername: "PGN opponent",
     opponentRating: null,
     playerRating: null,
@@ -432,13 +435,14 @@ export async function analyzePgn(pgnText: string): Promise<PgnSessionResult> {
   };
   const flaggedMoments = (["white", "black"] as const).flatMap((color) =>
     flagMoves(moveFeatures, neutralProfile, neutralWeakness, gameEval, color,
-      color === "white" ? result : result === "win" ? "loss" : result === "loss" ? "win" : "draw"),
+      color === playerColor ? result : result === "win" ? "loss" : result === "loss" ? "win" : "draw"),
   );
   const sessionResult: PgnSessionResult = {
     version: 2,
     id,
     pgn: pgnText,
     headers,
+    playerColor,
     moves,
     gameEval,
     flaggedMoments,
@@ -466,9 +470,12 @@ export function loadPgnSession(): PgnSessionResult | null {
     !Array.isArray(parsed.moves) ||
     !isRecord(parsed.gameEval) ||
     !Array.isArray(parsed.flaggedMoments) ||
-    typeof parsed.analyzedAt !== "number"
+    typeof parsed.analyzedAt !== "number" ||
+    (parsed.playerColor !== undefined && parsed.playerColor !== "white" && parsed.playerColor !== "black")
   ) {
     throw new Error("The saved PGN session has an invalid shape.");
   }
-  return parsed as unknown as PgnSessionResult;
+  const session = parsed as unknown as PgnSessionResult;
+  session.playerColor ??= "white";
+  return session;
 }

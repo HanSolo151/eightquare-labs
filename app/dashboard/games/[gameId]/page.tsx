@@ -129,7 +129,7 @@ async function SavedGamePageContent({ params, searchParams }: SavedGamePageProps
               {game.openingName ?? "Opening unavailable"}{game.openingEco ? ` · ${game.openingEco}` : ""}
               {game.lichessCreatedAt && <> · <time dateTime={game.lichessCreatedAt.toISOString()} suppressHydrationWarning>{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(game.lichessCreatedAt)}</time></>}
               {` · ${game.playerColor} · ${game.result}`}
-              {game.flags.length > 0 && <Link className="ml-2 text-gold-ink hover:text-gold-ink" href={`/dashboard/games/${encodeURIComponent(gameId)}/ghost`}>Explore a turning point →</Link>}
+              {game.flags.length > 0 && <Link className="ml-2 text-gold-ink hover:text-ink" href={`/dashboard/games/${encodeURIComponent(gameId)}/ghost`}>Explore a turning point →</Link>}
       </>} aside={<Card aria-label="Game summary" className="max-w-md p-3">
             <p className="text-[10px] uppercase tracking-[0.2em] text-mute">Game summary</p>
             <p className="mt-1 text-xs leading-5 text-ink/70">{gameSummary}</p>

@@ -1,6 +1,7 @@
 import type { MostExpensiveMove as MostExpensiveMoveData } from "@/lib/dashboard/getSignatureSignals";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
+import Eyebrow from "@/components/ui/Eyebrow";
 
 export default function MostExpensiveMove({ move }: { move: MostExpensiveMoveData | null }) {
   if (!move) return null;
@@ -11,7 +12,7 @@ export default function MostExpensiveMove({ move }: { move: MostExpensiveMoveDat
 
   return (
     <Card className="p-5">
-      <p className="text-[10px] uppercase tracking-[0.2em] text-mute">Largest recorded engine evaluation change</p>
+      <Eyebrow>Largest recorded engine evaluation change</Eyebrow>
       <h2 className="mt-2 text-lg font-medium">
         {date ? `${date} · ` : ""}vs {move.opponentUsername}, move {move.moveNumber}
       </h2>

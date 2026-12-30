@@ -59,6 +59,7 @@ export default function UsernameForm({
                 <Button type="submit" variant="primary" size="md" disabled={(provider === "lichess" && !value.trim()) || (provider === "chesscom" && !chessValue.trim()) || (provider === "both" && (!value.trim() || !chessValue.trim()))}>Load games <span aria-hidden="true">→</span></Button>
               </div>
             </form>
+            <p className="mt-4 text-center text-xs text-mute">Just one game? <Link href="/pgn" className="text-gold-ink underline-offset-2 hover:underline">Paste a PGN and analyze it →</Link></p>
           </div>
           <div className="mx-auto w-full max-w-[300px] lg:max-w-[340px]">
             <Image src="/brand/mascot.jpeg" alt="EightSquare Labs mascot holding a chess piece above a glowing chessboard" width={626} height={390} priority className="mx-auto h-auto w-full rounded-2xl object-contain drop-shadow-[0_0_28px_rgba(245,200,66,0.1)]" />

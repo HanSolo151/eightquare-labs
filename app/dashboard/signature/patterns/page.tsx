@@ -10,6 +10,7 @@ import { getPatternProgressDeltas } from "@/lib/dashboard/getSignatureSignals";
 import { resolveSourceFilter } from "@/lib/dashboard/sourceFilter.server";
 import DashboardPageFallback from "@/components/dashboard/DashboardPageFallback";
 import Card from "@/components/ui/Card";
+import CardHeader from "@/components/ui/CardHeader";
 import Pill from "@/components/ui/Pill";
 
 export default function SignaturePatternsPage({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
@@ -36,7 +37,7 @@ async function PatternsPageContent({ searchParams }: { searchParams: Promise<{ s
 
       <div className="grid gap-7 border-t border-line pt-6 xl:grid-cols-[1.1fr_0.9fr]">
         <Card as="section" className="p-5">
-          <SectionTitle eyebrow="Ideas by phase" title="Positions worth a second look" detail="Moves where the engine score changed significantly, grouped by phase. A marker is a place to get curious, not a verdict." />
+          <CardHeader eyebrow="Ideas by phase" title="Positions worth a second look" detail="Moves where the engine score changed significantly, grouped by phase. A marker is a place to get curious, not a verdict." />
           {data.weaknessPatterns.length === 0 ? <Empty>No recurring patterns have emerged yet. More analyzed games will help the picture take shape.</Empty> : <ol className="mt-4 divide-y divide-line border-t border-line">
             {data.weaknessPatterns.map((pattern) => {
               const gamesHref = weaknessPatternGamesHref(pattern.occurrences);
@@ -56,7 +57,7 @@ async function PatternsPageContent({ searchParams }: { searchParams: Promise<{ s
         </Card>
 
         <Card as="section" className="p-5">
-          <SectionTitle eyebrow="Spatial tendencies" title="Your board map" detail="See where engine-marked moves have appeared across squares, ranks, files, and diagonals." />
+          <CardHeader eyebrow="Spatial tendencies" title="Your board map" detail="See where engine-marked moves have appeared across squares, ranks, files, and diagonals." />
           {data.bias.meetsThreshold ? <div className="mt-5 border-t border-line pt-4">
             <p className="text-sm text-ink">Computed from {data.bias.sampleSize} flagged moves</p>
             {data.bias.caption && <p className="mt-2 text-xs leading-5 text-mute">{data.bias.caption}</p>}
@@ -73,15 +74,11 @@ async function PatternsPageContent({ searchParams }: { searchParams: Promise<{ s
               ))}
             </div>
           </div> : <Empty>{`Your board map is still taking shape: ${data.bias.sampleSize} flagged positions mapped so far.`}</Empty>}
-          <Link href="/dashboard/games" className="mt-5 inline-flex text-xs text-gold-ink hover:text-gold-ink">Explore the game archive <span aria-hidden="true" className="ml-2">→</span></Link>
+          <Link href="/dashboard/games" className="mt-5 inline-flex text-xs text-gold-ink hover:text-ink">Explore the game archive <span aria-hidden="true" className="ml-2">→</span></Link>
         </Card>
       </div>
     </div>
   );
-}
-
-function SectionTitle({ eyebrow, title, detail }: { eyebrow: string; title: string; detail: string }) {
-  return <div><p className="text-[10px] uppercase tracking-[0.2em] text-mute">{eyebrow}</p><h2 className="mt-2 text-lg font-medium">{title}</h2><p className="mt-1 text-xs leading-5 text-mute">{detail}</p></div>;
 }
 
 function Empty({ children }: { children: string }) {

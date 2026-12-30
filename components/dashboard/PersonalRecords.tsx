@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { PersonalRecords as PersonalRecordsData } from "@/lib/dashboard/getSignatureSignals";
 import Card from "@/components/ui/Card";
+import Eyebrow from "@/components/ui/Eyebrow";
 
 function formatDate(iso: string | null): string | null {
   if (!iso) return null;
@@ -13,12 +14,12 @@ function formatDate(iso: string | null): string | null {
 }
 
 export default function PersonalRecords({ records }: { records: PersonalRecordsData }) {
-  const { biggestComeback, longestWin, bestWinVsHigherRated } = records;
-  if (!biggestComeback && !longestWin && !bestWinVsHigherRated) return null;
+  const { biggestComeback, longestWin, bestWinVsHigherRated, mostAccurateGame, fastestMate } = records;
+  if (!biggestComeback && !longestWin && !bestWinVsHigherRated && !mostAccurateGame && !fastestMate) return null;
 
   return (
     <Card className="space-y-1 p-5">
-      <p className="text-[10px] uppercase tracking-[0.2em] text-mute">Personal records</p>
+      <Eyebrow>Personal records</Eyebrow>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {biggestComeback && (
           <Link
@@ -68,6 +69,38 @@ export default function PersonalRecords({ records }: { records: PersonalRecordsD
             </p>
             {formatDate(bestWinVsHigherRated.playedAt) && (
               <p className="mt-1 text-[11px] text-mute">{formatDate(bestWinVsHigherRated.playedAt)}</p>
+            )}
+            </Card>
+          </Link>
+        )}
+        {mostAccurateGame && (
+          <Link
+            href={`/dashboard/games/${mostAccurateGame.gameId}`}
+            className="block rounded-2xl transition hover:border-pos/30 hover:bg-panel"
+          >
+            <Card as="article" className="h-full">
+            <p className="text-xs text-mute">Most accurate game</p>
+            <p className="mt-1 text-sm text-ink">
+              {mostAccurateGame.accuracyPct}% of your moves matched the engine&apos;s first choice vs {mostAccurateGame.opponentUsername}
+            </p>
+            {formatDate(mostAccurateGame.playedAt) && (
+              <p className="mt-1 text-[11px] text-mute">{formatDate(mostAccurateGame.playedAt)}</p>
+            )}
+            </Card>
+          </Link>
+        )}
+        {fastestMate && (
+          <Link
+            href={`/dashboard/games/${fastestMate.gameId}?ply=${fastestMate.ply}`}
+            className="block rounded-2xl transition hover:border-pos/30 hover:bg-panel"
+          >
+            <Card as="article" className="h-full">
+            <p className="text-xs text-mute">Fastest mate</p>
+            <p className="mt-1 text-sm text-ink">
+              Mate in {fastestMate.mateIn} vs {fastestMate.opponentUsername}
+            </p>
+            {formatDate(fastestMate.playedAt) && (
+              <p className="mt-1 text-[11px] text-mute">{formatDate(fastestMate.playedAt)}</p>
             )}
             </Card>
           </Link>

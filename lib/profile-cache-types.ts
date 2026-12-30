@@ -31,6 +31,7 @@ export interface PgnSessionResult {
   id: string;
   pgn: string;
   headers: Record<string, string>;
+  playerColor: "white" | "black";
   moves: string[];
   gameEval: GameEval;
   flaggedMoments: FlaggedMove[];

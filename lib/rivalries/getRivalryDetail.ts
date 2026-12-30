@@ -12,6 +12,9 @@ export interface RivalryDetail {
   losses: number;
   draws: number;
   streak: { result: "win" | "loss" | "draw"; count: number } | null;
+  /** Cumulative score percentage after each game, oldest to newest. */
+  arc: number[];
+  recentForm: { wins: number; losses: number; draws: number };
   heatmap: BiasData;
   openings: Awaited<ReturnType<typeof getOpeningsData>>;
   dangerMove: Awaited<ReturnType<typeof findWorstFlaggedMove>>;
@@ -40,6 +43,20 @@ export async function getRivalryDetail(userId: string, opponentUsername: string,
     streakCount++;
   }
 
+  // games arrive newest-first; the arc reads oldest-to-newest.
+  const chronological = [...games].reverse();
+  let points = 0;
+  const arc = chronological.map((game, index) => {
+    points += game.result === "win" ? 1 : game.result === "draw" ? 0.5 : 0;
+    return Math.round((points / (index + 1)) * 100);
+  });
+  const recent = chronological.slice(-6);
+  const recentForm = {
+    wins: recent.filter((game) => game.result === "win").length,
+    losses: recent.filter((game) => game.result === "loss").length,
+    draws: recent.filter((game) => game.result !== "win" && game.result !== "loss").length,
+  };
+
   const [{ squareBias, sampleSize }, openings, effectiveRating, dangerMove] = await Promise.all([
     getOpponentSquareBias(userId, opponentUsername, source),
     getOpeningsData(userId, opponentUsername, source),
@@ -50,6 +67,8 @@ export async function getRivalryDetail(userId: string, opponentUsername: string,
     opponentUsername,
     ...totals,
     streak: { result: streakResult, count: streakCount },
+    arc,
+    recentForm,
     heatmap: buildBiasData(squareBias, sampleSize, { blunderDensityOnly: true }),
     openings,
     dangerMove,
