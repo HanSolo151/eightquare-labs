@@ -106,18 +106,18 @@ export default function DailyPuzzle({ puzzle }: { puzzle: DailyPuzzleData }) {
 
   const interactive = prepared && !solved && status !== "checking" && status !== "saving" && !busySkipping;
   return <Card variant="muted" className="p-4 sm:p-6">
-    <p className="text-sm text-neutral-400">From your game with <span className="text-neutral-200">{puzzle.opponentUsername}</span>. Take a moment to read the position before moving.</p>
-    <details className="group mt-3 text-xs text-neutral-500">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-2 hover:text-neutral-300 [&::-webkit-details-marker]:hidden">Puzzle settings <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span></summary>
-      <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 leading-5">
-        <input className="mt-1 accent-amber-300" type="checkbox" checked={acceptNearEqual} onChange={(event) => setAcceptNearEqual(event.target.checked)} disabled={solved || status === "checking" || status === "saving"} />
+    <p className="text-sm text-mute">From your game with <span className="text-ink">{puzzle.opponentUsername}</span>. Take a moment to read the position before moving.</p>
+    <details className="group mt-3 text-xs text-mute">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-2 hover:text-ink/70 [&::-webkit-details-marker]:hidden">Puzzle settings <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span></summary>
+      <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-xl border border-line bg-card p-3 leading-5">
+        <input className="mt-1 accent-gold" type="checkbox" checked={acceptNearEqual} onChange={(event) => setAcceptNearEqual(event.target.checked)} disabled={solved || status === "checking" || status === "saving"} />
         Accept a strong alternative within 0.25 pawns of the top engine move
       </label>
     </details>
     <div className="mx-auto mt-4 w-full max-w-[460px]">
       <ChessgroundBoard fen={boardFen} orientation={puzzle.playerColor} interactive={interactive} turnColor={puzzle.playerColor} dests={dests} onUserMove={(from, to) => void onUserMove(from, to)} />
     </div>
-    {!prepared && <p className="mt-3 min-h-5 text-center text-xs text-neutral-400" role="status">
+    {!prepared && <p className="mt-3 min-h-5 text-center text-xs text-mute" role="status">
       {prepareFailed ? "This position could not load." : "Setting up the position…"}
     </p>}
     {prepareFailed && <div className="mt-2 text-center">
@@ -126,7 +126,7 @@ export default function DailyPuzzle({ puzzle }: { puzzle: DailyPuzzleData }) {
     <p className="mt-3 min-h-5 text-center text-xs" aria-live="polite">
       {status === "checking" && "Checking your move…"}
       {status === "saving" && "Correct. Saving progress…"}
-      {status === "correct" && <span className="text-amber-200">Lovely find. This position is saved to your practice history.</span>}
+      {status === "correct" && <span className="text-gold-ink">Lovely find. This position is saved to your practice history.</span>}
       {status === "incorrect" && "The engine sees a stronger continuation. Look for a check, capture, or threat, then try again."}
       {status === "error" && "Could not save that just now. Try the move again."}
     </p>

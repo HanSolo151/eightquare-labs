@@ -28,24 +28,24 @@ async function RivalryDetailPageContent({ params, searchParams }: RivalryDetailP
   if (!detail) notFound();
 
   return <div className="space-y-6 pb-12">
-    <Link href="/dashboard/signature/rivalries" className="inline-flex text-xs text-neutral-400 hover:text-white">← Back to rivalries</Link>
+    <Link href="/dashboard/signature/rivalries" className="inline-flex text-xs text-mute hover:text-ink">← Back to rivalries</Link>
     <PageHeader eyebrow="Rivalry detail" title={`vs ${detail.opponentUsername}`} description={`${detail.wins}W ${detail.losses}L ${detail.draws}D · current streak: ${detail.streak?.count ?? 0} ${detail.streak?.result ?? "games"}`} />
     <Card variant="muted" className="p-5">
-      <p className="text-xs uppercase tracking-widest text-neutral-500">Patterns across your games</p>
-      <p className="mb-4 mt-1 text-xs text-neutral-500">Explore the board positions where engine review markers appeared in this matchup.</p>
+      <p className="text-xs uppercase tracking-widest text-mute">Patterns across your games</p>
+      <p className="mb-4 mt-1 text-xs text-mute">Explore the board positions where engine review markers appeared in this matchup.</p>
       <BlindSpotHeatmap data={detail.heatmap} />
     </Card>
     <Card variant="muted" className="p-5">
-      <p className="text-xs uppercase tracking-widest text-neutral-500">Openings against this opponent</p>
-      {detail.openings.length === 0 ? <p className="mt-3 text-xs text-neutral-500">No qualifying openings yet.</p> : (
-        <ol className="mt-4 divide-y divide-white/10">
-          {detail.openings.map((opening) => <li key={opening.eco ?? opening.name} className="flex justify-between gap-4 py-3 text-sm text-neutral-200"><span>{opening.name}</span><Pill variant={opening.badge === "danger" ? "negative" : opening.badge === "shaky" ? "primary" : "positive"}>{opening.badge} · {opening.gamesPlayed} games</Pill></li>)}
+      <p className="text-xs uppercase tracking-widest text-mute">Openings against this opponent</p>
+      {detail.openings.length === 0 ? <p className="mt-3 text-xs text-mute">No qualifying openings yet.</p> : (
+        <ol className="mt-4 divide-y divide-line">
+          {detail.openings.map((opening) => <li key={opening.eco ?? opening.name} className="flex justify-between gap-4 py-3 text-sm text-ink"><span>{opening.name}</span><Pill variant={opening.badge === "danger" ? "negative" : opening.badge === "shaky" ? "primary" : "positive"}>{opening.badge} · {opening.gamesPlayed} games</Pill></li>)}
         </ol>
       )}
     </Card>
     {detail.effectiveRatingFires && <Pill variant="accentSecondary">Matchup history has enough rated games to inform opponent-specific spar.</Pill>}
     {detail.dangerMove && <Card variant="muted" className="p-5">
-      <p className="text-xs uppercase tracking-widest text-neutral-500">Try another line from a key position</p>
+      <p className="text-xs uppercase tracking-widest text-mute">Try another line from a key position</p>
       <div className="mt-4 max-w-[420px]">
         <PositionSpar fen={detail.dangerMove.fen} humanColor={detail.dangerMove.playerColor} maiaRating={detail.dangerMove.maiaRating} humanRating={detail.dangerMove.humanRating} opponentUsername={detail.dangerMove.opponentUsername} effectiveRatingFires={detail.effectiveRatingFires} resolution={{ gameId: detail.dangerMove.gameId, ply: detail.dangerMove.ply }} />
       </div>

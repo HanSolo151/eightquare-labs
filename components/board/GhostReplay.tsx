@@ -57,9 +57,9 @@ function MoveNavigation({
   className?: string;
 }) {
   return <Card as="nav" aria-label="Game move navigation" className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2 py-2 sm:px-3 ${className}`}>
-    <span className="min-w-0 font-mono text-[11px] leading-5 text-neutral-300 sm:text-xs">
+    <span className="min-w-0 font-mono text-[11px] leading-5 text-ink/70 sm:text-xs">
       {currentPly === totalPlies ? "Game end" : `Move ${Math.floor(currentPly / 2) + 1} · ${movingColor} to move`}
-      <span className="ml-1 text-neutral-500">({currentPly}/{totalPlies})</span>
+      <span className="ml-1 text-mute">({currentPly}/{totalPlies})</span>
     </span>
     <span className="flex items-center gap-1.5">
       <Button type="button" variant="secondary" size="sm" className="min-h-10 gap-1.5 px-2.5 text-xs" onClick={() => onNavigate(Math.max(0, currentPly - 1))} disabled={currentPly === 0} aria-label="Previous move">
@@ -76,12 +76,12 @@ function MoveNavigation({
 
 function MoveGuide({ currentSan, predictionsAgree }: { currentSan: string | null; predictionsAgree: boolean }) {
   return <Card variant="muted" className="p-3">
-    <p className="text-xs uppercase tracking-[0.16em] text-neutral-500">Move guide</p>
-    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs text-neutral-300">
-      <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-sky-400" />Blue ? Stockfish</span>
-      <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-pink-400" />Pink ? Maia</span>
+    <p className="text-xs uppercase tracking-[0.16em] text-mute">Move guide</p>
+    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink/70">
+      <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-info" />Blue ? Stockfish</span>
+      <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-accent2" />Pink ? Maia</span>
     </div>
-    <p className="mt-2 text-xs text-neutral-500">Played: {currentSan ?? "no move"}{predictionsAgree ? " ? both predictions agree" : ""}</p>
+    <p className="mt-2 text-xs text-mute">Played: {currentSan ?? "no move"}{predictionsAgree ? " ? both predictions agree" : ""}</p>
   </Card>;
 }
 
@@ -97,12 +97,12 @@ function PredictionPanel({
   tone: "sky" | "amber";
 }) {
   const accent = tone === "sky"
-    ? { label: "text-sky-300", border: "border-t-sky-400/60" }
-    : { label: "text-amber-200", border: "border-t-amber-300/60" };
+    ? { label: "text-info", border: "border-t-sky-400/60" }
+    : { label: "text-gold-ink", border: "border-t-gold/60" };
   return <Card variant="muted" className={`flex min-h-[180px] flex-col justify-center border-t-2 p-5 ${accent.border}`}>
     <p className={`text-xs font-medium uppercase tracking-[0.16em] ${accent.label}`}>{label}</p>
-    <p className="mt-3 font-mono text-3xl font-semibold tracking-tight text-white">{san ?? "Unavailable"}</p>
-    <p className="mt-3 border-t border-white/10 pt-3 text-xs leading-5 text-neutral-400">Resulting position: <span className="text-neutral-200">{formatPlayerEval(evaluation)}</span></p>
+    <p className="mt-3 font-mono text-3xl font-semibold tracking-tight text-ink">{san ?? "Unavailable"}</p>
+    <p className="mt-3 border-t border-line pt-3 text-xs leading-5 text-mute">Resulting position: <span className="text-ink">{formatPlayerEval(evaluation)}</span></p>
   </Card>;
 }
 
@@ -398,13 +398,13 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
       description="Return to a moment from one of your games, play another line, and notice what the position has to teach you."
       className="mb-5"
     />}
-    {error && <p role="status" className="mb-4 text-sm text-amber-200">{error}. Available lines are shown below.</p>}
-    {invalidPly !== null && <p role="status" className="mb-3 text-xs text-amber-200">The saved move list is invalid at ply {invalidPly + 1}; replay stops before that move.</p>}
+    {error && <p role="status" className="mb-4 text-sm text-gold-ink">{error}. Available lines are shown below.</p>}
+    {invalidPly !== null && <p role="status" className="mb-3 text-xs text-gold-ink">The saved move list is invalid at ply {invalidPly + 1}; replay stops before that move.</p>}
     <div className="mx-auto w-full max-w-6xl">
       <div className="mb-4 flex justify-end">
-        <div role="group" aria-label="Replay layout" className="inline-flex rounded-full border border-white/10 bg-white/[0.03] p-1">
-          <button type="button" aria-pressed={layoutMode === "centered"} onClick={() => setLayoutMode("centered")} className={`rounded-full px-3 py-1.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 ${layoutMode === "centered" ? "bg-white/10 text-white" : "text-neutral-500 hover:text-neutral-200"}`}>Centered board</button>
-          <button type="button" aria-pressed={layoutMode === "right"} onClick={() => setLayoutMode("right")} className={`rounded-full px-3 py-1.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 ${layoutMode === "right" ? "bg-white/10 text-white" : "text-neutral-500 hover:text-neutral-200"}`}>Board right</button>
+        <div role="group" aria-label="Replay layout" className="inline-flex rounded-full border border-line bg-card p-1">
+          <button type="button" aria-pressed={layoutMode === "centered"} onClick={() => setLayoutMode("centered")} className={`rounded-full px-3 py-1.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${layoutMode === "centered" ? "bg-panel text-ink" : "text-mute hover:text-ink"}`}>Centered board</button>
+          <button type="button" aria-pressed={layoutMode === "right"} onClick={() => setLayoutMode("right")} className={`rounded-full px-3 py-1.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${layoutMode === "right" ? "bg-panel text-ink" : "text-mute hover:text-ink"}`}>Board right</button>
         </div>
       </div>
       {layoutMode === "centered" ? <>
@@ -422,14 +422,14 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
               ] : undefined} />
           </div>
           <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1">
-            {lines && !isGameFinished ? <PredictionPanel label="Stockfish ? engine pick" san={lines[1]?.san ?? null} evaluation={lines[1]?.playerEval ?? null} tone="sky" /> : <Card variant="muted" className="min-h-[180px] p-4"><p role="status" className="text-sm text-neutral-400">{isGameFinished ? "Game finished" : "Loading Stockfish?"}</p></Card>}
+            {lines && !isGameFinished ? <PredictionPanel label="Stockfish ? engine pick" san={lines[1]?.san ?? null} evaluation={lines[1]?.playerEval ?? null} tone="sky" /> : <Card variant="muted" className="min-h-[180px] p-4"><p role="status" className="text-sm text-mute">{isGameFinished ? "Game finished" : "Loading Stockfish?"}</p></Card>}
           </div>
           <div className="order-3 lg:order-none lg:col-start-3 lg:row-start-1">
-            {lines && !isGameFinished ? <PredictionPanel label={`Typical ${maiaRating ?? "unknown"}-rated player`} san={lines[2]?.san ?? null} evaluation={lines[2]?.playerEval ?? null} tone="amber" /> : <Card variant="muted" className="min-h-[180px] p-4"><p role="status" className="text-sm text-neutral-400">{isGameFinished ? "No next move to predict" : "Loading Maia?"}</p></Card>}
+            {lines && !isGameFinished ? <PredictionPanel label={`Typical ${maiaRating ?? "unknown"}-rated player`} san={lines[2]?.san ?? null} evaluation={lines[2]?.playerEval ?? null} tone="amber" /> : <Card variant="muted" className="min-h-[180px] p-4"><p role="status" className="text-sm text-mute">{isGameFinished ? "No next move to predict" : "Loading Maia?"}</p></Card>}
           </div>
         </div>
-        {isGameFinished && <p role="status" className="mt-3 text-center text-sm text-neutral-400">There are no next moves to predict from this position.</p>}
-        {lines && !isGameFinished && <div className="mt-4 flex flex-col items-center gap-3 border-t border-white/10 pt-3">
+        {isGameFinished && <p role="status" className="mt-3 text-center text-sm text-mute">There are no next moves to predict from this position.</p>}
+        {lines && !isGameFinished && <div className="mt-4 flex flex-col items-center gap-3 border-t border-line pt-3">
           <MoveGuide currentSan={currentSan} predictionsAgree={predictionsAgree} />
           <div className="flex flex-wrap justify-center gap-2">
             {currentPly === moment.ply && <Button type="button" onClick={() => setAutopsyOpen(true)}>Position notes</Button>}
@@ -448,7 +448,7 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
               <Button type="button" onClick={() => setCompareOpen(true)}>Compare boards</Button>
               {startHref && <Button href={startHref} variant="primary">Start this spar</Button>}
             </div>
-          </> : <Card variant="muted" className="p-4"><p role="status" className="text-sm leading-6 text-neutral-300">{isGameFinished ? "Game finished. There are no next moves to predict from this position." : "Loading Stockfish and Maia choices?"}</p></Card>}
+          </> : <Card variant="muted" className="p-4"><p role="status" className="text-sm leading-6 text-ink/70">{isGameFinished ? "Game finished. There are no next moves to predict from this position." : "Loading Stockfish and Maia choices?"}</p></Card>}
         </aside>
         <div className="order-1 mx-auto w-full max-w-[600px] lg:order-none lg:col-start-2 lg:row-start-1" style={{ width: "min(600px, 70vh, 100%)" }}>
           <MoveNavigation className="mb-3" currentPly={currentPly} totalPlies={moment.moves.length} movingColor={movingColor} onNavigate={navigateToPly} />
@@ -466,29 +466,29 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
     </div>
     {autopsyOpen && typeof document !== "undefined" && createPortal(
       <div className="ghost-share-overlay fixed inset-0 z-[1200] overflow-y-auto bg-black/85 p-4 sm:p-8" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAutopsyOpen(false); }}>
-        <Card as="section" variant="muted" className="mx-auto my-4 max-w-3xl bg-[#10100f] p-5 text-white sm:p-8">
+        <Card as="section" variant="muted" className="mx-auto my-4 max-w-3xl bg-card p-5 text-ink sm:p-8">
           <div className="mb-5 flex justify-end gap-2 ghost-share-controls">
             <Button type="button" onClick={() => window.print()} variant="primary">Print / save PDF</Button>
             <Button type="button" onClick={() => setAutopsyOpen(false)}>Close</Button>
           </div>
           <article className="ghost-autopsy-card grid gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(220px,0.8fr)] sm:items-center">
             <div>
-              <p className="text-[10px] uppercase tracking-[0.28em] text-neutral-500">EightSquare · Position notes</p>
+              <p className="text-[10px] uppercase tracking-[0.28em] text-mute">EightSquare · Position notes</p>
               <h2 className="mt-3 text-3xl font-semibold">A turning point in the game</h2>
-              <p className="mt-2 text-sm text-neutral-400">Move {Math.floor(moment.ply / 2) + 1} · vs {moment.opponentUsername}</p>
-              <div className="mt-6 border-t border-white/10 pt-4">
-                <p className="text-xs text-neutral-500">Played move</p>
+              <p className="mt-2 text-sm text-mute">Move {Math.floor(moment.ply / 2) + 1} · vs {moment.opponentUsername}</p>
+              <div className="mt-6 border-t border-line pt-4">
+                <p className="text-xs text-mute">Played move</p>
                 <p className="mt-1 font-mono text-xl">{moment.playedSan}</p>
-                <p className="mt-4 text-xs text-neutral-500">Saved evaluation loss</p>
-                <p className="mt-1 text-2xl font-semibold text-amber-200">{moment.cpLoss === null
+                <p className="mt-4 text-xs text-mute">Saved evaluation loss</p>
+                <p className="mt-1 text-2xl font-semibold text-gold-ink">{moment.cpLoss === null
                   ? moment.mateAfter !== null && moment.mateAfter < 0
                     ? `Mate in ${Math.abs(moment.mateAfter)} against you`
                     : moment.mateBefore !== null && moment.mateBefore > 0
                       ? `Missed mate in ${moment.mateBefore}`
                       : "Mate evaluation changed"
                   : `${Math.round(moment.cpLoss)} cp`}</p>
-                <p className="mt-4 text-xs text-sky-200">Stockfish: {lines?.[1]?.san ?? "Unavailable"}</p>
-                <p className="mt-1 text-xs text-pink-200">Maia: {lines?.[2]?.san ?? "Unavailable"} <span className="text-neutral-500">(behavior prediction)</span></p>
+                <p className="mt-4 text-xs text-info">Stockfish: {lines?.[1]?.san ?? "Unavailable"}</p>
+                <p className="mt-1 text-xs text-accent2">Maia: {lines?.[2]?.san ?? "Unavailable"} <span className="text-mute">(behavior prediction)</span></p>
               </div>
             </div>
             <div className="mx-auto w-full max-w-[340px]">
@@ -503,16 +503,16 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
                 ]} />
             </div>
           </article>
-          <p className="mt-6 border-t border-white/10 pt-4 text-[10px] text-neutral-500">Stockfish shows the engine&apos;s pick; Maia shows what a typical player at that rating would play.</p>
+          <p className="mt-6 border-t border-line pt-4 text-[10px] text-mute">Stockfish shows the engine&apos;s pick; Maia shows what a typical player at that rating would play.</p>
         </Card>
       </div>,
       document.body,
     )}
     {compareOpen && typeof document !== "undefined" && createPortal(
       <div className="ghost-share-overlay fixed inset-0 z-[1000] overflow-y-auto bg-black/85 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCompareOpen(false); }}>
-        <Card as="section" role="dialog" aria-modal="true" aria-labelledby="ghost-compare-title" variant="muted" className="mx-auto my-8 max-w-6xl bg-[#11110f] p-4 sm:p-6">
+        <Card as="section" role="dialog" aria-modal="true" aria-labelledby="ghost-compare-title" variant="muted" className="mx-auto my-8 max-w-6xl bg-card p-4 sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-4">
-            <div><h2 id="ghost-compare-title" className="text-sm font-medium text-white">Sliding Doors · What happened vs. alternatives</h2><p className="mt-1 text-xs text-neutral-500">Same position, three futures — from your side of the board. Maia plays like a typical player at that rating, not your actual opponent.</p></div>
+            <div><h2 id="ghost-compare-title" className="text-sm font-medium text-ink">Sliding Doors · What happened vs. alternatives</h2><p className="mt-1 text-xs text-mute">Same position, three futures — from your side of the board. Maia plays like a typical player at that rating, not your actual opponent.</p></div>
             <span className="flex gap-2 ghost-share-controls"><Button type="button" onClick={() => window.print()} variant="primary">Print / save PDF</Button><Button type="button" onClick={() => setCompareOpen(false)}>Close</Button></span>
           </div>
           <div className="mx-auto max-w-[480px]">
@@ -520,8 +520,8 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
           </div>
           {isGameFinished ? <>
             <div className="mx-auto max-w-[480px]"><ChessgroundBoard fen={currentFen} orientation={moment.playerColor} /></div>
-            <p role="status" className="py-6 text-center text-sm text-neutral-400">Game finished. There are no next moves to predict from this position.</p>
-          </> : !lines ? <p className="py-12 text-center text-sm text-neutral-400">Loading Stockfish and Maia choices…</p> : <>
+            <p role="status" className="py-6 text-center text-sm text-mute">Game finished. There are no next moves to predict from this position.</p>
+          </> : !lines ? <p className="py-12 text-center text-sm text-mute">Loading Stockfish and Maia choices…</p> : <>
           <div className="ghost-compare-start-board mx-auto mb-5 max-w-[480px]">
             <ChessgroundBoard fen={currentFen} orientation={moment.playerColor}
               ghostLayers={[
@@ -535,11 +535,11 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
           </div>
           <div className="ghost-compare-lines grid gap-4 md:grid-cols-3">
             {lines.map((line, index) => <Card key={line.label} variant="muted" className={`p-3 ${index === 2 ? "ghost-compare-maia" : ""}`}>
-              <p className="text-xs text-neutral-400">{line.label}</p>
-              {line.fen ? <div className="mt-2"><ChessgroundBoard fen={line.fen} orientation={moment.playerColor} /></div> : <p className="mt-2 aspect-square content-center text-xs text-neutral-600">Unavailable</p>}
-              <p className="mt-2 font-mono text-sm text-white">{line.san ?? "—"}</p>
-              {line.detail && <p className="mt-1 text-xs text-neutral-400">{line.detail}</p>}
-              {index === 2 && <p className="mt-1 text-[10px] text-pink-300/80">Maia&apos;s pick, not the engine&apos;s.</p>}
+              <p className="text-xs text-mute">{line.label}</p>
+              {line.fen ? <div className="mt-2"><ChessgroundBoard fen={line.fen} orientation={moment.playerColor} /></div> : <p className="mt-2 aspect-square content-center text-xs text-mute">Unavailable</p>}
+              <p className="mt-2 font-mono text-sm text-ink">{line.san ?? "—"}</p>
+              {line.detail && <p className="mt-1 text-xs text-mute">{line.detail}</p>}
+              {index === 2 && <p className="mt-1 text-[10px] text-accent2/80">Maia&apos;s pick, not the engine&apos;s.</p>}
             </Card>)}
           </div>
           <SharedEvalBar lines={lines} />
@@ -556,40 +556,40 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
       <Button href={`/dashboard/games/${encodeURIComponent(moment.gameId)}?ply=${currentPly}`}>Replay full game from here</Button>
     </div>
 
-    <section className="mt-7 border-t border-white/10 pt-5" aria-labelledby="ghost-progression-title">
+    <section className="mt-7 border-t border-line pt-5" aria-labelledby="ghost-progression-title">
       <div className="max-w-2xl">
-        <p className="text-xs uppercase tracking-[0.22em] text-neutral-500">What happens next</p>
-        <h2 id="ghost-progression-title" className="mt-2 text-lg font-medium text-neutral-100">Explore a short continuation</h2>
-        <p className="mt-1 text-xs leading-5 text-neutral-500">See three moves ahead for both sides. Regenerate anytime to re-project from where you are.</p>
-        {!isGameFinished && <p className="mt-2 font-mono text-[11px] text-neutral-400">Starting from ply {currentPly} · {movingColor} to move</p>}
+        <p className="text-xs uppercase tracking-[0.22em] text-mute">What happens next</p>
+        <h2 id="ghost-progression-title" className="mt-2 text-lg font-medium text-ink">Explore a short continuation</h2>
+        <p className="mt-1 text-xs leading-5 text-mute">See three moves ahead for both sides. Regenerate anytime to re-project from where you are.</p>
+        {!isGameFinished && <p className="mt-2 font-mono text-[11px] text-mute">Starting from ply {currentPly} · {movingColor} to move</p>}
       </div>
       {!isGameFinished && <Button type="button" variant="primary" className="mt-4" onClick={() => { continuationRequestedRef.current = true; void generateContinuation(!!visibleProgression); }} disabled={currentProgressionStage !== null} disabledCursor="wait">
         {currentProgressionStage ? "Working…" : visibleProgression ? "Regenerate Continuation" : "Generate Continuation"}
       </Button>}
-      {isGameFinished && <p className="mt-4 text-xs text-neutral-400">Game finished. There are no next moves to continue from this position.</p>}
-      {currentProgressionStage && <p className="mt-2 text-xs text-neutral-400" role="status" aria-live="polite">{currentProgressionStage}</p>}
-      {currentProgressionError && <p className="mt-2 text-xs text-amber-200" role="alert">{currentProgressionError}</p>}
-      {currentProgressionNotice && <p className="mt-2 text-xs text-neutral-500" role="status">{currentProgressionNotice}</p>}
+      {isGameFinished && <p className="mt-4 text-xs text-mute">Game finished. There are no next moves to continue from this position.</p>}
+      {currentProgressionStage && <p className="mt-2 text-xs text-mute" role="status" aria-live="polite">{currentProgressionStage}</p>}
+      {currentProgressionError && <p className="mt-2 text-xs text-gold-ink" role="alert">{currentProgressionError}</p>}
+      {currentProgressionNotice && <p className="mt-2 text-xs text-mute" role="status">{currentProgressionNotice}</p>}
 
       {visibleProgression && <div className="mt-5 space-y-3">
         {visibleProgression.lines.map((line) => <Button key={line.id} type="button" variant="secondary" size="md" onClick={() => setActiveProgressionLine(line)} disabled={line.moves.length === 0} className="!flex !h-auto !w-full !justify-start !whitespace-normal !text-left">
           <span className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium text-neutral-100">{line.label}</span>
+            <span className="text-sm font-medium text-ink">{line.label}</span>
             {line.decisive && <Pill variant="primary">Decisive evaluation in line</Pill>}
           </span>
-          <span className="mt-1 block text-xs leading-5 text-neutral-500">{line.description}</span>
+          <span className="mt-1 block text-xs leading-5 text-mute">{line.description}</span>
           <span className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label={`${line.moves.length}-ply continuation timeline`}>
-            {line.moves.map((move, index) => <span key={`${index}-${move.uci}`} className={`min-w-14 rounded-lg border px-2 py-1.5 text-center font-mono text-xs text-neutral-200 ${line.decisiveAtPly === index + 1 ? "border-amber-300/60 bg-amber-300/10" : "border-white/10 bg-white/[0.03]"}`} style={{ opacity: index < 2 ? 1 : index < 4 ? 0.8 : 0.5 }}>
-              <span className="block text-[9px] text-neutral-500">{continuationPlyLabel(visibleProgression.startingFen, index, moment.playerColor)}</span>{move.san}
-              {line.decisiveAtPly === index + 1 && <span className="mt-1 block text-[8px] uppercase tracking-wide text-amber-200">Decisive</span>}
+            {line.moves.map((move, index) => <span key={`${index}-${move.uci}`} className={`min-w-14 rounded-lg border px-2 py-1.5 text-center font-mono text-xs text-ink ${line.decisiveAtPly === index + 1 ? "border-gold/60 bg-gold/10" : "border-line bg-card"}`} style={{ opacity: index < 2 ? 1 : index < 4 ? 0.8 : 0.5 }}>
+              <span className="block text-[9px] text-mute">{continuationPlyLabel(visibleProgression.startingFen, index, moment.playerColor)}</span>{move.san}
+              {line.decisiveAtPly === index + 1 && <span className="mt-1 block text-[8px] uppercase tracking-wide text-gold-ink">Decisive</span>}
             </span>)}
           </span>
-          {line.decisiveAtPly === 0 && <span className="mt-2 block text-[11px] text-amber-200">{line.decisiveNote ?? "Position already decisive before this line."}</span>}
-          {line.decisiveAtPly !== null && line.decisiveAtPly > 0 && line.decisiveNote && <span className="mt-2 block text-[11px] text-amber-200">{line.decisiveNote}</span>}
-          {line.stopReason && <span className={`mt-2 block text-[11px] ${line.decisive ? "text-amber-200/80" : "text-neutral-500"}`}>{line.stopReason}</span>}
+          {line.decisiveAtPly === 0 && <span className="mt-2 block text-[11px] text-gold-ink">{line.decisiveNote ?? "Position already decisive before this line."}</span>}
+          {line.decisiveAtPly !== null && line.decisiveAtPly > 0 && line.decisiveNote && <span className="mt-2 block text-[11px] text-gold-ink">{line.decisiveNote}</span>}
+          {line.stopReason && <span className={`mt-2 block text-[11px] ${line.decisive ? "text-gold-ink/80" : "text-mute"}`}>{line.stopReason}</span>}
         </Button>)}
-        <p className="text-[11px] text-neutral-500">Tiles fade as the line gets speculative — treat the tail as a vibe, not a forecast.</p>
-        <p className="text-[10px] text-neutral-600">Saved in this browser only — won&apos;t follow you to another device.</p>
+        <p className="text-[11px] text-mute">Tiles fade as the line gets speculative — treat the tail as a vibe, not a forecast.</p>
+        <p className="text-[10px] text-mute">Saved in this browser only — won&apos;t follow you to another device.</p>
       </div>}
     </section>
 
@@ -597,12 +597,12 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
 
     {activeProgressionLine && visibleProgression && createPortal(
       <div className="fixed inset-0 z-[1100] overflow-y-auto bg-black/85 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveProgressionLine(null); }}>
-        <Card as="section" role="dialog" aria-modal="true" aria-labelledby="progression-review-title" variant="muted" className="mx-auto my-5 max-w-6xl bg-[#11110f] p-4 sm:p-6">
+        <Card as="section" role="dialog" aria-modal="true" aria-labelledby="progression-review-title" variant="muted" className="mx-auto my-5 max-w-6xl bg-card p-4 sm:p-6">
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
-              <h2 id="progression-review-title" className="text-base font-medium text-white">{activeProgressionLine.label}</h2>
-              <p className="mt-1 text-xs text-neutral-400">{activeProgressionLine.description}</p>
-              {activeProgressionLine.id === "maia" && <p className="mt-1 text-[11px] text-pink-300/80">Maia&apos;s prediction — not what actually happened, and not a guarantee of how you&apos;d play.</p>}
+              <h2 id="progression-review-title" className="text-base font-medium text-ink">{activeProgressionLine.label}</h2>
+              <p className="mt-1 text-xs text-mute">{activeProgressionLine.description}</p>
+              {activeProgressionLine.id === "maia" && <p className="mt-1 text-[11px] text-accent2/80">Maia&apos;s prediction — not what actually happened, and not a guarantee of how you&apos;d play.</p>}
             </div>
             <Button type="button" onClick={() => setActiveProgressionLine(null)}>Close</Button>
           </div>
@@ -620,8 +620,8 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
             initialFen={visibleProgression.startingFen}
             showSparControls={false}
           />
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-            <p className="text-[11px] text-neutral-500">Both run locally in your browser. Stockfish evaluates; Maia predicts typical play at the shown rating.</p>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+            <p className="text-[11px] text-mute">Both run locally in your browser. Stockfish evaluates; Maia predicts typical play at the shown rating.</p>
             <Button type="button" variant="primary" size="md" onClick={() => {
               const finalMove = activeProgressionLine.moves[activeProgressionLine.moves.length - 1];
               setSparFromProgressionFen(finalMove?.fen ?? visibleProgression.startingFen);
@@ -649,10 +649,10 @@ function SharedEvalBar({ lines }: { lines: ReplayLine[] }) {
     return cp === null ? null : Math.max(0, Math.min(100, (Math.max(-1000, Math.min(1000, cp)) + 1000) / 2000 * 100));
   };
   return <Card className="mt-5" aria-label="Resulting position evaluation comparison">
-    <div className="flex items-center justify-between gap-3 text-[10px] uppercase tracking-widest text-neutral-500"><span>Worse for you</span><span>Shared evaluation · from your side</span><span>Better for you</span></div>
+    <div className="flex items-center justify-between gap-3 text-[10px] uppercase tracking-widest text-mute"><span>Worse for you</span><span>Shared evaluation · from your side</span><span>Better for you</span></div>
     <div className="relative mt-4 h-8">
       <div className="absolute inset-x-0 top-3 h-2 rounded-full" style={{ background: "linear-gradient(90deg, #7f1d1d 0%, #292524 50%, #166534 100%)" }} />
-      <div className="absolute bottom-0 left-1/2 top-1 w-px bg-white/25" />
+      <div className="absolute bottom-0 left-1/2 top-1 w-px bg-panel" />
       {markers.map(({ label, line, color }) => {
         const left = position(line?.playerEval ?? null);
         return left === null ? null : <span key={label} className="absolute top-0 z-10 h-8 w-0.5" style={{ left: `${left}%`, backgroundColor: color }} title={`${label}: ${formatPlayerEval(line?.playerEval ?? null)}`} />;

@@ -27,7 +27,7 @@ async function OpeningDrilldownPageContent({ params, searchParams }: OpeningDril
   const initialNode = data.dangerMove ?? data.nodes[0] ?? null;
 
   return <div className="space-y-6 pb-12">
-    <Link href="/dashboard/practice/openings" className="inline-flex text-xs text-neutral-400 hover:text-white">← Back to openings</Link>
+    <Link href="/dashboard/practice/openings" className="inline-flex text-xs text-mute hover:text-ink">← Back to openings</Link>
     <PageHeader eyebrow="Play / opening path" title={data.openingName ?? data.eco} description={`Explore the moves you have played in this opening (${data.eco}) and choose a position to spar from.`} />
     <Button href={`/dashboard/games?${new URLSearchParams({ opening: data.eco, severity: "high" })}`}>Find a key position in this opening →</Button>
     <OpeningDrilldownClient nodes={data.nodes} initialNode={initialNode} />

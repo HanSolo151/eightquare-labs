@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import type { BiasData, HeatmapTheme, SquareView } from "@/lib/bias/getBiasData";
 import Toggle from "@/components/ui/Toggle";
-import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 
 const THEMES: { id: HeatmapTheme; label: string }[] = [
@@ -80,18 +79,18 @@ function GhostBoard() {
     const rank = 8 - Math.floor(index / 8);
     return `${file}${rank}`;
   });
-  return <div aria-hidden="true" className="mx-auto grid aspect-square w-full max-w-[400px] grid-cols-8 overflow-hidden rounded-none border border-white/10 opacity-30">
-    {squares.map((square) => <div key={square} className="flex items-end justify-end border border-white/[0.07] bg-transparent p-1 font-mono text-[9px] text-white/45">{square}</div>)}
+  return <div aria-hidden="true" className="mx-auto grid aspect-square w-full max-w-[400px] grid-cols-8 overflow-hidden rounded-none border border-line opacity-30">
+    {squares.map((square) => <div key={square} className="flex items-end justify-end border border-line bg-transparent p-1 font-mono text-[9px] text-ink/45">{square}</div>)}
   </div>;
 }
 
 function SquareDetails({ square, flagOnly }: { square: SquareView; flagOnly: boolean }) {
   return <div>
-    <p className="font-mono text-xs text-neutral-300">{square.square} <span className="font-sans text-neutral-500">· {flagOnly ? `${square.flaggedCount} flagged moves` : `${square.flaggedCount} flagged / ${square.moveCount} total moves`}</span></p>
-    {square.clockDataCount > 0 && <p className="mt-1 text-xs text-neutral-400">{square.under30Count} under 30 sec / {square.clockDataCount} clocked moves</p>}
-    {square.avgCpLoss !== null && <p className="mt-1 text-xs text-neutral-400">Average engine evaluation change {Math.round(square.avgCpLoss)} cp</p>}
-    {square.topFlagTypes.length > 0 && <p className="mt-1 text-xs text-neutral-500">Mostly {square.topFlagTypes.join(", ")}</p>}
-    {gamesHref(square) && <Link href={gamesHref(square)!} className="mt-3 inline-flex text-xs text-amber-200 hover:text-white">Review these {square.flaggedCount} flagged {square.flaggedCount === 1 ? "move" : "moves"} →</Link>}
+    <p className="font-mono text-xs text-ink/70">{square.square} <span className="font-sans text-mute">· {flagOnly ? `${square.flaggedCount} flagged moves` : `${square.flaggedCount} flagged / ${square.moveCount} total moves`}</span></p>
+    {square.clockDataCount > 0 && <p className="mt-1 text-xs text-mute">{square.under30Count} under 30 sec / {square.clockDataCount} clocked moves</p>}
+    {square.avgCpLoss !== null && <p className="mt-1 text-xs text-mute">Average engine evaluation change {Math.round(square.avgCpLoss)} cp</p>}
+    {square.topFlagTypes.length > 0 && <p className="mt-1 text-xs text-mute">Mostly {square.topFlagTypes.join(", ")}</p>}
+    {gamesHref(square) && <Link href={gamesHref(square)!} className="mt-3 inline-flex text-xs text-gold-ink hover:text-ink">Review these {square.flaggedCount} flagged {square.flaggedCount === 1 ? "move" : "moves"} →</Link>}
   </div>;
 }
 
@@ -113,15 +112,13 @@ export default function BlindSpotHeatmap({
   const orderedSquares = squaresInBoardOrder(squares);
   const focus = focusForTheme(activeTheme, squares);
   const selectedSquare = hovered ?? squares.find((square) => square.square === selectedSquareName) ?? focus?.square ?? squares[0]!;
-  const remaining = Math.max(0, 20 - data.sampleSize);
 
   if (!data.meetsThreshold) {
     return <Card className="grid items-center gap-5 p-4 sm:grid-cols-[minmax(180px,0.8fr)_1.2fr] sm:p-6">
       <GhostBoard />
       <div className="text-center sm:text-left">
-        <p className="text-sm font-medium text-neutral-200">Your heatmap is taking shape</p>
-        <p className="mt-2 text-xs leading-5 text-neutral-400">{data.sampleSize} of 20 useful positions are mapped{remaining ? ` · ${remaining} more will help steady the picture` : ""}. Bring in games and let their analysis finish to reveal your board patterns.</p>
-        <Button href="/dashboard/games#game-sync" variant="primary" size="md" className="mt-4">Bring in more games →</Button>
+        <p className="text-sm font-medium text-ink">Your heatmap is taking shape</p>
+        <p className="mt-2 text-xs leading-5 text-mute">{data.sampleSize} flagged {data.sampleSize === 1 ? "move" : "moves"} mapped so far. The picture firms up as more of your games finish analysis.</p>
       </div>
     </Card>;
   }
@@ -129,9 +126,9 @@ export default function BlindSpotHeatmap({
   return <div>
     {showThemeControls && visibleThemes.length > 1 && <div className="mb-5"><Toggle value={activeTheme} options={visibleThemes.map((item) => ({ value: item.id, label: item.label }))} onChange={(theme) => { setTheme(theme); setHovered(null); setSelectedSquareName(null); }} ariaLabel="Heatmap view" /></div>}
 
-    <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-[minmax(300px,480px)_minmax(240px,1fr)]">
+    <div className="grid w-full items-start gap-6 lg:grid-cols-[minmax(300px,520px)_minmax(240px,1fr)]">
       <div>
-        <div className="grid aspect-square w-full grid-cols-8 overflow-hidden rounded-none border border-white/15 bg-transparent" role="group" aria-label={`${activeTheme} chessboard heatmap`} onMouseLeave={() => setHovered(null)}>
+        <div className="grid aspect-square w-full grid-cols-8 overflow-hidden rounded-none border border-line-strong bg-transparent" role="group" aria-label={`${activeTheme} chessboard heatmap`} onMouseLeave={() => setHovered(null)}>
           {orderedSquares.map((square) => {
             const pressureMode = activeTheme === "timePressure";
             const signalCount = pressureMode ? square.under30Count : square.flaggedCount;
@@ -142,7 +139,7 @@ export default function BlindSpotHeatmap({
               : `${square.square}: ${square.flaggedCount} flagged moves from ${square.moveCount} total moves`;
             const href = gamesHref(square);
             const isSelected = square.square === selectedSquareName;
-            const className = `flex aspect-square items-center justify-center border border-white/[0.07] font-mono text-[9px] text-white/55 ${isSelected ? "z-10 outline outline-2 outline-white" : ""} focus:z-10 focus:outline focus:outline-2 focus:outline-white ${href ? "cursor-pointer" : "cursor-default"}`;
+            const className = `flex aspect-square items-center justify-center border border-line font-mono text-[9px] text-ink/55 ${isSelected ? "z-10 outline outline-2 outline-ink" : ""} focus:z-10 focus:outline focus:outline-2 focus:outline-ink ${href ? "cursor-pointer" : "cursor-default"}`;
             const style = { backgroundColor: active ? heatColor(colorValue) : "transparent" };
             const events = {
               onMouseEnter: () => setHovered(square),
@@ -153,26 +150,26 @@ export default function BlindSpotHeatmap({
               aria-label={`${description}${href ? "; activate to review source games" : ""}`} title={description}>{square.square}</button>;
           })}
         </div>
-        <div className="mt-3 flex items-center gap-2 text-[10px] text-neutral-500">
+        <div className="mt-3 flex items-center gap-2 text-[10px] text-mute">
           <span>Low</span><span className="h-2.5 flex-1 rounded-full" style={{ background: "linear-gradient(90deg, rgb(23 23 23), rgb(105 62 29), rgb(173 32 43))" }} /><span>High concentration</span>
         </div>
       </div>
 
       <aside className="space-y-3">
-        <Card as="section" className="h-[330px] overflow-hidden border-rose-300/20 bg-rose-300/[0.035] p-4 sm:p-5">
-          <p className="text-[10px] uppercase tracking-[0.2em] text-neutral-500">{focus?.label ?? "Square diagnosis"}</p>
-          <p className="mt-1 font-mono text-6xl font-semibold tracking-tight text-rose-100 sm:text-7xl">{selectedSquare.square}</p>
-          <p className="mt-2 text-xs leading-5 text-neutral-300">{hovered ? "Selected square" : focus?.detail ?? "No concentrated signal yet."}</p>
-          <div className="mt-4 h-[132px] overflow-y-auto border-t border-white/10 pt-3"><SquareDetails square={selectedSquare} flagOnly={data.flagOnly ?? false} /></div>
+        <Card as="section" className="h-[330px] overflow-hidden border-neg/20 bg-neg/[0.035] p-4 sm:p-5">
+          <p className="text-[10px] uppercase tracking-[0.2em] text-mute">{focus?.label ?? "Square diagnosis"}</p>
+          <p className="mt-1 font-mono text-6xl font-semibold tracking-tight text-neg sm:text-7xl">{selectedSquare.square}</p>
+          <p className="mt-2 text-xs leading-5 text-ink/70">{hovered ? "Selected square" : focus?.detail ?? "No concentrated signal yet."}</p>
+          <div className="mt-4 h-[132px] overflow-y-auto border-t border-line pt-3"><SquareDetails square={selectedSquare} flagOnly={data.flagOnly ?? false} /></div>
         </Card>
 
         {!data.flagOnly && <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
           {([ ["Rank", data.axes.ranks[0]], ["File", data.axes.files[0]], ["Diagonal", data.axes.diagonals[0]] ] as const).map(([kind, axis]) => <Card key={kind} variant="muted" className="p-3">
-            <p className="text-[10px] uppercase tracking-wider text-neutral-500">Highest flagged rate · {kind}</p>
-            {axis ? <p className="mt-1.5 text-sm text-neutral-200">{axis.label} <span className="ml-1 text-xs text-neutral-500">{Math.round(axis.flaggedRate * 100)}% · {axis.flaggedCount}/{axis.moveCount}</span></p> : <p className="mt-1.5 text-xs text-neutral-500">Not enough moves to compare</p>}
+            <p className="text-[10px] uppercase tracking-wider text-mute">Highest flagged rate · {kind}</p>
+            {axis ? <p className="mt-1.5 text-sm text-ink">{axis.label} <span className="ml-1 text-xs text-mute">{Math.round(axis.flaggedRate * 100)}% · {axis.flaggedCount}/{axis.moveCount}</span></p> : <p className="mt-1.5 text-xs text-mute">Not enough moves to compare</p>}
           </Card>)}
         </div>}
-        <p className="px-1 text-[10px] leading-5 text-neutral-600">Red marks a stronger signal in the selected view. Click a marked square to inspect its saved positions. Based on {data.sampleSize} unique flagged player moves.</p>
+        <p className="px-1 text-[10px] leading-5 text-mute">Red marks a stronger signal in the selected view. Click a marked square to inspect its saved positions. Based on {data.sampleSize} unique flagged player moves.</p>
       </aside>
     </div>
   </div>;

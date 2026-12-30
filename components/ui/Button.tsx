@@ -27,15 +27,15 @@ type NativeButtonProps = SharedProps &
 export type ButtonProps = LinkProps | NativeButtonProps;
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: "border border-transparent bg-white text-neutral-950 hover:bg-neutral-200",
-  secondary: "border border-white/10 bg-white/[0.04] text-neutral-200 hover:bg-white/[0.08]",
-  ghost: "border border-transparent bg-transparent text-neutral-300 hover:bg-white/[0.05] hover:text-white",
+  primary: "border border-transparent bg-ink text-paper hover:opacity-90",
+  secondary: "border border-line bg-card text-ink hover:bg-panel",
+  ghost: "border border-transparent bg-transparent text-ink/70 hover:bg-panel hover:text-ink",
   destructive: `border ${semanticColors.negative.border} ${semanticColors.negative.background} ${semanticColors.negative.text} ${semanticColors.negative.hover}`,
 };
 
 function buttonClassName(variant: ButtonVariant, size: ControlSize, className?: string) {
   return [
-    "inline-flex items-center justify-center gap-2 font-sans font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
+    "inline-flex items-center justify-center gap-2 font-sans font-medium tracking-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
     radiusScale.control,
     controlSizes[size],
     variantClasses[variant],

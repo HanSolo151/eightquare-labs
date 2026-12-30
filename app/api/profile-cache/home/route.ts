@@ -2,12 +2,29 @@ import { connection, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
+import { getDailyPuzzle } from "@/lib/puzzle/getDailyPuzzle";
 
 function startOfUtcWeek(now: Date): Date {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const daysSinceMonday = (start.getUTCDay() + 6) % 7;
   start.setUTCDate(start.getUTCDate() - daysSinceMonday);
   return start;
+}
+
+function utcDayKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function streakDays(resolvedDays: Set<string>, now: Date): number {
+  const cursor = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  // A streak is still alive if today has no rep yet but yesterday did.
+  if (!resolvedDays.has(utcDayKey(cursor))) cursor.setUTCDate(cursor.getUTCDate() - 1);
+  let streak = 0;
+  while (resolvedDays.has(utcDayKey(cursor))) {
+    streak += 1;
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+  return streak;
 }
 
 export async function GET() {
@@ -58,18 +75,32 @@ export async function GET() {
     }
 
     const resolvedKeys = new Set<string>();
+    const resolvedTimestamps: Date[] = [];
     for (const resolution of sparResolutions) {
       resolvedKeys.add(`${resolution.gameId}:${resolution.ply}`);
+      resolvedTimestamps.push(resolution.resolvedAt);
     }
     for (const puzzle of solvedPuzzles) {
-      if (ownedPuzzleGameIds.has(puzzle.gameId)) resolvedKeys.add(`${puzzle.gameId}:${puzzle.ply}`);
+      if (ownedPuzzleGameIds.has(puzzle.gameId)) {
+        resolvedKeys.add(`${puzzle.gameId}:${puzzle.ply}`);
+        if (puzzle.solvedAt) resolvedTimestamps.push(puzzle.solvedAt);
+      }
     }
+
+    const now = new Date();
+    const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const resolvedDays = new Set(resolvedTimestamps.map(utcDayKey));
+    const daily = await getDailyPuzzle(userId);
 
     return NextResponse.json({
       resolvedKeys: [...resolvedKeys],
       weeklyResolvedCount: resolvedThisWeek.size,
+      streakDays: streakDays(resolvedDays, now),
+      todayResolvedCount: resolvedTimestamps.filter((at) => at >= todayStart).length,
       totalGames,
       evaluatedGames,
+      dailyPuzzle: daily.puzzle,
+      dailyTrackingAvailable: daily.trackingAvailable,
       recentGames: recentGames.map((game) => ({
         gameId: game.id,
         opponentUsername: game.opponentUsername,

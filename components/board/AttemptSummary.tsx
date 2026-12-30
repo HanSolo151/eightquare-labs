@@ -26,16 +26,16 @@ export default function AttemptSummary({
       <h4 className="mb-2 font-medium">Attempt summary</h4>
 
       <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs">
-        <span className="text-neutral-500">Original move:</span>
+        <span className="text-mute">Original move:</span>
         <span>{flag.moveNumber}. {flag.san} — {flag.timeSpentSec.toFixed(1)}s</span>
 
-        <span className="text-neutral-500">Your replay move:</span>
+        <span className="text-mute">Your replay move:</span>
         <span>
           {replaySan ?? "—"}
           {replayTimeSec !== null ? ` — ${replayTimeSec.toFixed(1)}s` : ""}
         </span>
 
-        <span className="text-neutral-500">Outcome:</span>
+        <span className="text-mute">Outcome:</span>
         <span>{outcome}</span>
       </div>
 

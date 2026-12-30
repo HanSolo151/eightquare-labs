@@ -73,7 +73,7 @@ export function SyncPanel({ initialTotalGames }: SyncPanelProps) {
   return (
     <Card as="section" className="space-y-2 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-neutral-400">
+        <p className="text-xs text-mute">
           {busy
             ? `Syncing batch ${batchNumber} of 5 · ${synced} new`
             : skipped
@@ -92,9 +92,9 @@ export function SyncPanel({ initialTotalGames }: SyncPanelProps) {
           {busy ? "Syncing…" : "Sync game history"}
         </Button>
       </div>
-      {busy && <p className="text-[11px] text-neutral-500" role="status">Saving each batch as it arrives; you can keep using the page.</p>}
-      {error && <p className="text-xs text-rose-300" role="alert">{error}</p>}
-      {!busy && lastSyncedAt && <p className="text-[10px] text-neutral-600">Last synced {new Date(lastSyncedAt).toLocaleString()}</p>}
+      {busy && <p className="text-[11px] text-mute" role="status">Saving each batch as it arrives; you can keep using the page.</p>}
+      {error && <p className="text-xs text-neg" role="alert">{error}</p>}
+      {!busy && lastSyncedAt && <p className="text-[10px] text-mute">Last synced {new Date(lastSyncedAt).toLocaleString()}</p>}
     </Card>
   );
 }

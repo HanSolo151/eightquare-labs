@@ -23,7 +23,7 @@ interface VerifyState {
   busy: boolean;
 }
 
-const inputClass = "mt-1 w-full rounded-xl border border-white/15 bg-black/60 px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-neutral-600 focus:border-white/40";
+const inputClass = "mt-1 w-full rounded-xl border border-line-strong bg-paper/60 px-3.5 py-2.5 text-sm text-ink outline-none transition placeholder:text-mute focus:border-line-strong";
 
 /**
  * Side-by-side Lichess / Chess.com account binding.
@@ -209,26 +209,26 @@ export default function ConnectAccountsModal({
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-medium">Connect your chess accounts</h2>
-            <p className="mt-1 text-xs text-neutral-500">
+            <p className="mt-1 text-xs text-mute">
               {autoOpened
                 ? "Link Lichess or Chess.com to bring your games and progress together."
                 : "Manage which platforms feed your analytics."}
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="text-neutral-500 hover:text-white">✕</button>
+          <button onClick={onClose} aria-label="Close" className="text-mute hover:text-ink">✕</button>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           {/* Lichess */}
-          <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          <div className="space-y-3 rounded-2xl border border-line bg-card p-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium">Lichess</h3>
-              {lichess?.isVerified && <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-emerald-300">Verified: @{lichess.username}</span>}
+              {lichess?.isVerified && <span className="rounded-full bg-pos/15 px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-pos">Verified: @{lichess.username}</span>}
             </div>
             {lichess ? (
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-neutral-500">@{lichess.platformId} linked{lichess.isVerified ? "" : " (pending)"}.</p>
-                <button onClick={() => void forgetAccount("lichess")} className="text-[11px] text-neutral-500 underline-offset-2 hover:text-rose-300 hover:underline">
+                <p className="text-xs text-mute">@{lichess.platformId} linked{lichess.isVerified ? "" : " (pending)"}.</p>
+                <button onClick={() => void forgetAccount("lichess")} className="text-[11px] text-mute underline-offset-2 hover:text-neg hover:underline">
                   Forget
                 </button>
               </div>
@@ -240,20 +240,20 @@ export default function ConnectAccountsModal({
           </div>
 
           {/* Chess.com */}
-          <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+          <div className="space-y-3 rounded-2xl border border-line bg-card p-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium">Chess.com</h3>
-              {chesscom?.isVerified && <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-emerald-300">Verified: @{chesscom.username}</span>}
+              {chesscom?.isVerified && <span className="rounded-full bg-pos/15 px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-pos">Verified: @{chesscom.username}</span>}
             </div>
             {chesscom ? (
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-neutral-500">@{chesscom.platformId} linked.</p>
-                <button onClick={() => void forgetAccount("chesscom")} className="text-[11px] text-neutral-500 underline-offset-2 hover:text-rose-300 hover:underline">
+                <p className="text-xs text-mute">@{chesscom.platformId} linked.</p>
+                <button onClick={() => void forgetAccount("chesscom")} className="text-[11px] text-mute underline-offset-2 hover:text-neg hover:underline">
                   Forget
                 </button>
               </div>
             ) : chess.step === "done" ? (
-              <p className="text-xs text-emerald-300">@{chess.username} verified and linked.</p>
+              <p className="text-xs text-pos">@{chess.username} verified and linked.</p>
             ) : (
               <>
                 <input
@@ -269,14 +269,14 @@ export default function ConnectAccountsModal({
                   </Button>
                 )}
                 {chess.step === "code" && chess.code && (
-                  <div className="space-y-2 rounded-xl border border-white/10 bg-black/40 p-3 text-xs">
-                    <p className="text-neutral-400">
+                  <div className="space-y-2 rounded-xl border border-line bg-panel p-3 text-xs">
+                    <p className="text-mute">
                       {popupRef.current && !popupRef.current.closed
                         ? "Chess.com profile details opened in the popup — paste this code into the Location field and save. We'll detect it automatically."
                         : "Open Chess.com profile details, paste this code into the Location field, and save. We'll detect it automatically."}
                     </p>
                     <div className="flex items-center gap-2">
-                      <code className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-sm tracking-widest text-emerald-200">{chess.code}</code>
+                      <code className="rounded-lg bg-panel px-2.5 py-1 font-mono text-sm tracking-widest text-pos">{chess.code}</code>
                       <Button
                         variant="ghost"
                         onClick={() => void navigator.clipboard.writeText(chess.code!)}
@@ -284,12 +284,12 @@ export default function ConnectAccountsModal({
                         Copy
                       </Button>
                       {(!popupRef.current || popupRef.current.closed) && (
-                        <a href="https://www.chess.com/settings/profile?section=details" target="_blank" rel="noreferrer" className="text-amber-200 hover:underline">
+                        <a href="https://www.chess.com/settings/profile?section=details" target="_blank" rel="noreferrer" className="text-gold-ink hover:underline">
                           Open profile settings ↗
                         </a>
                       )}
                     </div>
-                    <p className="text-[11px] text-neutral-500">
+                    <p className="text-[11px] text-mute">
                       {waitingVerify ? "Listening for the code on your profile…" : "Verification paused."}
                     </p>
                     <div className="flex gap-2">
@@ -308,25 +308,25 @@ export default function ConnectAccountsModal({
                     </div>
                   </div>
                 )}
-                {chess.error && <p className="text-xs text-rose-300">{chess.error}</p>}
+                {chess.error && <p className="text-xs text-neg">{chess.error}</p>}
               </>
             )}
           </div>
 
           {/* PGN import */}
-          <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:col-span-2">
+          <div className="space-y-3 rounded-2xl border border-line bg-card p-4 sm:col-span-2">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-medium">Import a PGN</h3>
-              <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-neutral-400">No account needed</span>
+              <span className="rounded-full bg-panel px-2.5 py-0.5 text-[10px] uppercase tracking-wide text-mute">No account needed</span>
             </div>
-            <p className="text-xs text-neutral-500">Paste a game from Chess.com, Lichess, or any PGN source. Which side did you play?</p>
+            <p className="text-xs text-mute">Paste a game from Chess.com, Lichess, or any PGN source. Which side did you play?</p>
             <div className="flex gap-2">
               {(["white", "black"] as const).map((color) => (
                 <button
                   key={color}
                   type="button"
                   onClick={() => setPgnColor(color)}
-                  className={`rounded-full px-4 py-1.5 text-xs capitalize transition ${pgnColor === color ? "bg-white text-neutral-950" : "border border-white/15 text-neutral-400 hover:text-white"}`}
+                  className={`rounded-full px-4 py-1.5 text-xs capitalize transition ${pgnColor === color ? "bg-ink text-paper" : "border border-line-strong text-mute hover:text-ink"}`}
                 >
                   {color}
                 </button>
@@ -337,20 +337,20 @@ export default function ConnectAccountsModal({
               onChange={(event) => setPgnText(event.target.value)}
               placeholder="[Event ...]&#10;[White ...]&#10;[Black ...]&#10;&#10;1. e4 e5 2. Nf3 …"
               rows={5}
-              className="w-full rounded-xl border border-white/15 bg-black/60 px-3.5 py-2.5 font-mono text-xs text-white outline-none transition placeholder:text-neutral-600 focus:border-white/40"
+              className="w-full rounded-xl border border-line-strong bg-paper/60 px-3.5 py-2.5 font-mono text-xs text-ink outline-none transition placeholder:text-mute focus:border-line-strong"
             />
             <div className="flex items-center justify-between gap-3">
-              <p className="text-[11px] text-neutral-600">One game per import · analysis queues automatically</p>
+              <p className="text-[11px] text-mute">One game per import · analysis queues automatically</p>
               <Button variant="primary" onClick={() => void importPgn()} disabled={pgnBusy || !pgnText.trim()}>
                 {pgnBusy ? "Importing…" : "Import game"}
               </Button>
             </div>
-            {pgnMessage && <p className="text-xs text-neutral-400">{pgnMessage}</p>}
+            {pgnMessage && <p className="text-xs text-mute">{pgnMessage}</p>}
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/10 pt-4">
-          <div className="text-xs text-neutral-500">
+        <div className="flex items-center justify-between border-t border-line pt-4">
+          <div className="text-xs text-mute">
             {syncMessage ?? "Sync pulls new games from every verified account."}
           </div>
           <div className="flex gap-2">

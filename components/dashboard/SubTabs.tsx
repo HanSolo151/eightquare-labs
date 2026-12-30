@@ -18,7 +18,7 @@ export function SubTabs({ items, ariaLabel, hideOnRoot = false, hideOnPaths = []
       {items.map(({ href, label }, index) => {
         const active = pathname === href || (index > 0 && pathname.startsWith(`${href}/`));
         return <Link key={href} href={href} aria-current={active ? "page" : undefined}
-          className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 ${active ? "border-white/25 bg-white/10 text-white" : "border-transparent text-neutral-500 hover:border-white/10 hover:text-neutral-200"}`}>
+          className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${active ? "border-line-strong bg-panel text-ink" : "border-transparent text-mute hover:border-line hover:text-ink"}`}>
           {label}
         </Link>;
       })}

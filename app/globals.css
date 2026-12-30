@@ -1,49 +1,94 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+[data-theme="light"] {
+  --background: #f4f2ec;
+  --foreground: #16191b;
+  --paper: #f4f2ec;
+  --card: #fffdf7;
+  --panel: #efede4;
+  --ink: #16191b;
+  --mute: #5f6468;
+  --faint: #8b9093;
+  --line: #e2dfd6;
+  --line-strong: #cfcabb;
+  --gold: #e3bd63;
+  --gold-ink: #6d5413;
+  --gold-soft: #fbf3dc;
+  --pos: #1d5c40;
+  --neg: #b8453b;
+  --info: #2f6da3;
+  --accent2: #6f4bb8;
+}
+
+[data-theme="dark"] {
+  --background: #121517;
+  --foreground: #e8eaeb;
+  --paper: #121517;
+  --card: #1c2125;
+  --panel: #171b1e;
+  --ink: #e8eaeb;
+  --mute: #a9b0b4;
+  --faint: #7d858a;
+  --line: #2e3438;
+  --line-strong: #3d444a;
+  --gold: #e3bd63;
+  --gold-ink: #ecd08a;
+  --gold-soft: #3a3120;
+  --pos: #5fce9a;
+  --neg: #f08d7e;
+  --info: #82b8e8;
+  --accent2: #b9a7f2;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-soft: var(--gold-soft);
+  --color-pos: var(--pos);
+  --color-neg: var(--neg);
+  --color-info: var(--info);
+  --color-accent2: var(--accent2);
+  --font-sans: var(--font-instrument-sans), Arial, Helvetica, sans-serif;
+  --font-display: var(--font-bricolage), "Avenir Next", system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-instrument-sans), Arial, Helvetica, sans-serif;
 }
 
-/* Dashboard ground — flat near-black with a faint cinematic top glow. */
+/* Dashboard ground — flat paper with a faint warm top glow. */
 .bg-math-grid {
-  background-color: #000000;
+  background-color: var(--paper);
   background-image:
-    radial-gradient(1100px 520px at 50% -14%, rgba(245, 200, 66, 0.045), transparent 70%),
-    radial-gradient(900px 500px at 85% 110%, rgba(255, 255, 255, 0.03), transparent 70%);
+    radial-gradient(1100px 520px at 50% -14%, color-mix(in srgb, var(--gold) 7%, transparent), transparent 70%),
+    radial-gradient(900px 500px at 85% 110%, color-mix(in srgb, var(--ink) 4%, transparent), transparent 70%);
 }
 
 /* Faint 8x8 checkerboard wash — chess motif for hero surfaces. */
 .bg-checker {
   background-image:
-    linear-gradient(45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.045) 75%),
-    linear-gradient(45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.045) 75%);
+    linear-gradient(45deg, color-mix(in srgb, var(--ink) 5%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--ink) 5%, transparent) 75%),
+    linear-gradient(45deg, color-mix(in srgb, var(--ink) 5%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--ink) 5%, transparent) 75%);
   background-size: 28px 28px;
   background-position: 0 0, 14px 14px;
 }
 
 ::selection {
-  background: rgba(245, 200, 66, 0.25);
+  background: color-mix(in srgb, var(--gold) 30%, transparent);
 }
 
 @keyframes dashboard-route-enter {

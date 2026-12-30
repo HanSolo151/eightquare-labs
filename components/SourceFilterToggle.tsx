@@ -55,7 +55,7 @@ export default function SourceFilterToggle({
   );
 
   return (
-    <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1 text-[11px] backdrop-blur-sm" role="group" aria-label="Game source filter">
+    <div className="flex items-center gap-1 rounded-full border border-line bg-card p-1 text-[11px] backdrop-blur-sm" role="group" aria-label="Game source filter">
       {OPTIONS.map((option) => {
         const unbound =
           (option.value === "lichess" && !boundProviders.lichess) ||
@@ -70,10 +70,10 @@ export default function SourceFilterToggle({
             onClick={() => select(option.value)}
             className={`rounded-full px-3 py-1 transition ${
               active
-                ? "bg-white/15 text-white"
+                ? "bg-panel text-ink"
                 : unbound
-                  ? "cursor-not-allowed text-neutral-700"
-                  : "text-neutral-400 hover:text-white"
+                  ? "cursor-not-allowed text-faint"
+                  : "text-mute hover:text-ink"
             }`}
           >
             {option.label}

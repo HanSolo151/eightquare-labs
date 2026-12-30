@@ -28,7 +28,7 @@ export default function SignaturePage({ searchParams }: { searchParams: Promise<
 
 async function ProgressPageContent({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
   const [query, userId] = await Promise.all([searchParams, auth().then((session) => getSessionUserId(session))]);
-  if (!userId) return <p className="text-sm text-neutral-400">Sign in to explore your progress.</p>;
+  if (!userId) return <p className="text-sm text-mute">Sign in to explore your progress.</p>;
   const source = await resolveSourceFilter(query.source);
   const [data, patterns, records] = await Promise.all([
     getDashboardData(userId, source),
@@ -37,7 +37,7 @@ async function ProgressPageContent({ searchParams }: { searchParams: Promise<{ s
   ]);
 
   if (!data || !patterns || !records) {
-    return <p className="text-sm text-neutral-400">Your progress is still getting ready. Refresh in a moment.</p>;
+    return <p className="text-sm text-mute">Your progress is still getting ready. Refresh in a moment.</p>;
   }
   const milestoneCount = [records.biggestComeback, records.longestWin, records.bestWinVsHigherRated].filter(Boolean).length;
 
@@ -57,23 +57,23 @@ async function ProgressPageContent({ searchParams }: { searchParams: Promise<{ s
 
     {patterns.weaknessPatterns[0] && <Card variant="muted" className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-neutral-500">A thought from your games</p>
-        <p className="mt-2 text-sm leading-6 text-neutral-200">{patterns.weaknessPatterns[0].description}</p>
+        <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-mute">A thought from your games</p>
+        <p className="mt-2 text-sm leading-6 text-ink">{patterns.weaknessPatterns[0].description}</p>
       </div>
-      <Link href="/dashboard/signature/patterns" className="shrink-0 text-sm text-amber-200 hover:text-white">Explore patterns <span aria-hidden="true">→</span></Link>
+      <Link href="/dashboard/signature/patterns" className="shrink-0 text-sm text-gold-ink hover:text-ink">Explore patterns <span aria-hidden="true">→</span></Link>
     </Card>}
 
     <section>
       <div className="mb-3">
-        <h2 className="text-lg font-medium text-neutral-100">Choose what to explore</h2>
-        <p className="mt-1 text-sm text-neutral-500">Take one thread at a time. There is no score to complete.</p>
+        <h2 className="text-lg font-medium text-ink">Choose what to explore</h2>
+        <p className="mt-1 text-sm text-mute">Take one thread at a time. There is no score to complete.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {explorations.map((item, index) => <Link key={item.href} href={item.href} className="group rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 transition-colors hover:border-white/20 hover:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200">
-          <span className="font-mono text-[10px] text-neutral-600">0{index + 1}</span>
-          <h3 className="mt-3 text-base font-medium text-neutral-100">{item.title}</h3>
-          <p className="mt-2 min-h-12 text-sm leading-6 text-neutral-500">{item.detail}</p>
-          <span className="mt-4 inline-block text-xs text-amber-200 transition-transform group-hover:translate-x-1">Take a look →</span>
+        {explorations.map((item, index) => <Link key={item.href} href={item.href} className="group rounded-2xl border border-line bg-card p-5 transition-colors hover:border-line-strong hover:bg-panel focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
+          <span className="font-mono text-[10px] text-mute">0{index + 1}</span>
+          <h3 className="mt-3 text-base font-medium text-ink">{item.title}</h3>
+          <p className="mt-2 min-h-12 text-sm leading-6 text-mute">{item.detail}</p>
+          <span className="mt-4 inline-block text-xs text-gold-ink transition-transform group-hover:translate-x-1">Take a look →</span>
         </Link>)}
       </div>
     </section>
@@ -82,8 +82,8 @@ async function ProgressPageContent({ searchParams }: { searchParams: Promise<{ s
 
 function Snapshot({ label, value, detail }: { label: string; value: string; detail: string }) {
   return <Card variant="muted" className="p-4 sm:p-5">
-    <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-neutral-500">{label}</p>
-    <p className="mt-2 font-mono text-3xl font-medium tabular-nums tracking-tight text-neutral-100">{value}</p>
-    <p className="mt-1 text-xs text-neutral-500">{detail}</p>
+    <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-mute">{label}</p>
+    <p className="mt-2 font-mono text-3xl font-medium tabular-nums tracking-tight text-ink">{value}</p>
+    <p className="mt-1 text-xs text-mute">{detail}</p>
   </Card>;
 }

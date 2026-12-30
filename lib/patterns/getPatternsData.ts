@@ -14,7 +14,7 @@ import type { GamePhase, WeaknessPattern } from "@/types";
 
 // Thresholds currently affecting this page:
 // - MIN_GAMES_FOR_OPENING (2 games): opening rate eligibility.
-// - MIN_PROFILE_SAMPLES (20 flagged moves): spatial-bias panel eligibility.
+// - MIN_PROFILE_SAMPLES (10 flagged moves): spatial-bias panel eligibility.
 // - MIN_SQUARE_MOVES (5 moves per square): square intensity visibility.
 // - MIN_AXIS_MOVES (10 moves per aggregate): rank/file/diagonal visibility.
 // - MAX_OPENINGS_RETURNED (10) and MAX_WEAKNESS_PATTERNS_RETURNED (8): display limits.

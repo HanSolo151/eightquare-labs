@@ -22,7 +22,7 @@ export default function PracticePage({ searchParams }: { searchParams: Promise<{
 async function DashboardPageContent({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
   const [query, session] = await Promise.all([searchParams, auth()]);
   const userId = getSessionUserId(session);
-  if (!userId) return <p className="text-sm text-neutral-400">Sign in to continue.</p>;
+  if (!userId) return <p className="text-sm text-mute">Sign in to continue.</p>;
   const source = await resolveSourceFilter(query.source);
   const sourceWhere = gameSourceWhere(source);
 
@@ -49,42 +49,44 @@ async function DashboardPageContent({ searchParams }: { searchParams: Promise<{ 
       <GhostReplay key={`${moment.gameId}:${moment.ply}`} moment={moment} nearMisses={nearMisses} showPageHeader startHref={`/dashboard/games/${encodeURIComponent(moment.gameId)}/ghost?ply=${moment.ply}`} />
     </section> : <>
       <PageHeader eyebrow="Play" title="Replay a position" description="Return to a moment from one of your games, play another line, and notice what the position has to teach you." />
-      <Card variant="dashed" className="px-5 py-7"><h2 className="text-base font-medium text-neutral-200">Your practice list is ready when you are.</h2><p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500">Import a few games to find positions to revisit, or jump into a daily puzzle while your archive is getting started.</p><Button href="/dashboard/practice/daily" variant="primary" className="mt-4">Try today&apos;s puzzle <span aria-hidden="true">?</span></Button></Card>
+      <Card variant="dashed" className="px-5 py-7"><h2 className="text-base font-medium text-ink">Your practice list is ready when you are.</h2><p className="mt-2 max-w-xl text-sm leading-6 text-mute">Import a few games to find positions to revisit, or jump into a daily puzzle while your archive is getting started.</p><Button href="/dashboard/practice/daily" variant="primary" className="mt-4">Try today&apos;s puzzle <span aria-hidden="true">?</span></Button></Card>
     </>}
 
+    <div className={progress.items.length > 0 ? "grid items-start gap-6 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]" : ""}>
     <Card>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-widest text-neutral-500">Your practice rhythm</p>
-          <h2 className="mt-1 text-lg font-medium text-neutral-100">{!progress.trackingAvailable ? "Practice history is unavailable" : progress.flagged ? `${progress.resolved} of ${progress.flagged} positions revisited` : "Your first position is waiting"}</h2>
+          <p className="text-xs uppercase tracking-widest text-mute">Your practice rhythm</p>
+          <h2 className="mt-1 text-lg font-medium text-ink">{!progress.trackingAvailable ? "Practice history is unavailable" : progress.flagged ? `${progress.resolved} of ${progress.flagged} positions revisited` : "Your first position is waiting"}</h2>
         </div>
-        {progress.trackingAvailable && <p className="font-mono text-xs tabular-nums text-neutral-400">{progress.total} to revisit</p>}
+        {progress.trackingAvailable && <p className="font-mono text-xs tabular-nums text-mute">{progress.total} to revisit</p>}
       </div>
       {progress.trackingAvailable ? <>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Personal flagged-position progress" aria-valuemin={0} aria-valuemax={Math.max(progress.flagged, 1)} aria-valuenow={progress.resolved}>
-          <div className="h-full rounded-full bg-emerald-300 transition-[width]" style={{ width: `${progress.flagged ? (progress.resolved / progress.flagged) * 100 : 0}%` }} />
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-panel" role="progressbar" aria-label="Personal flagged-position progress" aria-valuemin={0} aria-valuemax={Math.max(progress.flagged, 1)} aria-valuenow={progress.resolved}>
+          <div className="h-full rounded-full bg-pos transition-[width]" style={{ width: `${progress.flagged ? (progress.resolved / progress.flagged) * 100 : 0}%` }} />
         </div>
-        <p className="mt-2 text-[11px] leading-5 text-neutral-500">Positions you have explored in Daily Puzzle and spar. A useful reminder of the ideas you have spent time with.</p>
-      </> : <p className="mt-2 text-[11px] leading-5 text-neutral-500">Practice history is unavailable just now. You can still explore the positions below.</p>}
+        <p className="mt-2 text-[11px] leading-5 text-mute">Positions you have explored in Daily Puzzle and spar. A useful reminder of the ideas you have spent time with.</p>
+      </> : <p className="mt-2 text-[11px] leading-5 text-mute">Practice history is unavailable just now. You can still explore the positions below.</p>}
     </Card>
 
     {progress.items.length > 0 && <Card>
-      <p className="text-xs uppercase tracking-widest text-neutral-500">Positions to revisit</p>
-      <p className="mt-1 text-xs text-neutral-500">Resolved positions are hidden from this list.</p>
-      <ol className="mt-3 divide-y divide-white/10">
+      <p className="text-xs uppercase tracking-widest text-mute">Positions to revisit</p>
+      <p className="mt-1 text-xs text-mute">Resolved positions are hidden from this list.</p>
+      <ol className="mt-3 divide-y divide-line">
         {progress.items.map((item) => <li key={`${item.gameId}:${item.ply}`}>
-          <Link href={`/dashboard/games/${encodeURIComponent(item.gameId)}/ghost?ply=${item.ply}`} className="flex items-center justify-between gap-3 py-3 text-sm text-neutral-200 hover:text-white">
+          <Link href={`/dashboard/games/${encodeURIComponent(item.gameId)}/ghost?ply=${item.ply}`} className="flex items-center justify-between gap-3 py-3 text-sm text-ink hover:text-ink">
             <span>{item.summary}</span>
             <Pill variant={item.severity === "high" ? "negative" : item.severity === "medium" ? "primary" : "info"}>{item.severity}</Pill>
           </Link>
         </li>)}
       </ol>
-      {progress.total > progress.items.length && <p className="mt-2 text-xs text-neutral-500">Showing {progress.items.length} of {progress.total} positions to revisit.</p>}
+      {progress.total > progress.items.length && <p className="mt-2 text-xs text-mute">Showing {progress.items.length} of {progress.total} positions to revisit.</p>}
     </Card>}
+    </div>
 
-    <p className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-neutral-500">
-      <Link href="/dashboard/practice/daily" className="hover:text-white">Try today&apos;s puzzle →</Link>
-      <Link href="/dashboard/signature" className="hover:text-white">Explore your progress →</Link>
+    <p className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-mute">
+      <Link href="/dashboard/practice/daily" className="hover:text-ink">Try today&apos;s puzzle →</Link>
+      <Link href="/dashboard/signature" className="hover:text-ink">Explore your progress →</Link>
     </p>
   </div>;
 }

@@ -145,24 +145,27 @@ function checkForNewGamesInBackground(userId: string): void {
 }
 
 /**
- * Returns IndexedDB data immediately when available. A database miss is
- * rehydrated from Postgres before it is cached; the Lichess freshness check
- * never blocks the profile render.
+ * Postgres is the source of truth — flags and evals change constantly, so a
+ * cached profile would otherwise show stale (or empty) analysis forever.
+ * IndexedDB is only the offline fallback when the API is unreachable.
  */
 export async function loadProfile(userId: string): Promise<UserProfileCache> {
   if (!userId.trim()) throw new Error("A user ID is required to load a profile.");
   requireBrowser();
 
-  const cached = await readProfileCache(userId);
-  if (cached) {
+  try {
+    const profile = await readPostgresProfile(userId);
+    await saveProfileCache(profile).catch(() => {});
     checkForNewGamesInBackground(userId);
-    return cached;
+    return profile;
+  } catch (postgresError) {
+    const cached = await readProfileCache(userId).catch(() => null);
+    if (cached) {
+      checkForNewGamesInBackground(userId);
+      return cached;
+    }
+    throw postgresError;
   }
-
-  const profile = await readPostgresProfile(userId);
-  await saveProfileCache(profile);
-  checkForNewGamesInBackground(userId);
-  return profile;
 }
 
 export function checkForNewGames(userId: string): Promise<NewGamesResponse> {

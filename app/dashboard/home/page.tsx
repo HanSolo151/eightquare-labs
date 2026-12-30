@@ -10,6 +10,6 @@ export default function HomePage() {
 
 async function HomePageContent() {
   const userId = getSessionUserId(await auth());
-  if (!userId) return <p className="text-sm text-neutral-400">Sign in to load your dashboard.</p>;
+  if (!userId) return <p className="text-sm text-mute">Sign in to load your dashboard.</p>;
   return <HomeScreen userId={userId} />;
 }

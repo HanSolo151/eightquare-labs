@@ -33,7 +33,7 @@ async function GhostReplayPageContent({ params, searchParams }: GhostReplayPageP
   if (!moment) notFound();
 
   return <div className="space-y-6 pb-12">
-    <Link href={`/dashboard/games/${encodeURIComponent(gameId)}`} className="inline-flex text-xs text-neutral-400 hover:text-white">← Back to game</Link>
+    <Link href={`/dashboard/games/${encodeURIComponent(gameId)}`} className="inline-flex text-xs text-mute hover:text-ink">← Back to game</Link>
     <PageHeader eyebrow="Position replay" title="Try another line" description={`Explore move ${Math.floor(moment.ply / 2) + 1} from your game with ${moment.opponentUsername}. The engine marks this as a turning point in the position.`} />
     <GhostReplay key={`${moment.gameId}:${moment.ply}`} moment={moment} nearMisses={nearMisses} />
   </div>;

@@ -26,28 +26,28 @@ export default function BindEmailBanner() {
   }
 
   if (state === "saved") {
-    return <p className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] px-5 py-3 text-sm text-neutral-300">Email bound to your account.</p>;
+    return <p className="rounded-2xl border border-gold/20 bg-gold/[0.06] px-5 py-3 text-sm text-ink/70">Email bound to your account.</p>;
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4 backdrop-blur-sm">
-      <p className="text-sm text-neutral-300">Secure your account — bind an email address.</p>
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card px-5 py-4 backdrop-blur-sm">
+      <p className="text-sm text-ink/70">Secure your account — bind an email address.</p>
       <input
         type="email"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
         placeholder="you@example.com"
-        className="min-w-52 flex-1 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-sm text-white outline-none transition placeholder:text-neutral-600 focus:border-white/40 sm:max-w-64"
+        className="min-w-52 flex-1 rounded-full border border-line-strong bg-paper/60 px-4 py-2 text-sm text-ink outline-none transition placeholder:text-mute focus:border-line-strong sm:max-w-64"
       />
       <button
         type="button"
         onClick={() => void save()}
         disabled={state === "saving" || !email.includes("@")}
-        className="rounded-full bg-white px-5 py-2 text-sm font-medium text-neutral-950 transition hover:bg-neutral-200 disabled:opacity-50"
+        className="rounded-full bg-ink px-5 py-2 text-sm font-medium text-paper transition hover:opacity-90 disabled:opacity-50"
       >
         {state === "saving" ? "Saving…" : "Bind email"}
       </button>
-      {state === "error" && <p role="alert" className="w-full text-xs text-rose-300">{message}</p>}
+      {state === "error" && <p role="alert" className="w-full text-xs text-neg">{message}</p>}
     </div>
   );
 }

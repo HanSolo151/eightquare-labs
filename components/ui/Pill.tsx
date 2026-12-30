@@ -9,7 +9,7 @@ const variants: Record<PillVariant, string> = {
   negative: `${semanticColors.negative.border} ${semanticColors.negative.background} ${semanticColors.negative.text}`,
   info: `${semanticColors.info.border} ${semanticColors.info.background} ${semanticColors.info.text}`,
   accentSecondary: `${semanticColors.accentSecondary.border} ${semanticColors.accentSecondary.background} ${semanticColors.accentSecondary.text}`,
-  neutral: "border-white/10 bg-white/[0.04] text-neutral-300",
+  neutral: "border-line bg-card text-ink/70",
 };
 
 export default function Pill({

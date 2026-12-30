@@ -22,7 +22,7 @@ export default function Toggle<Value extends string>({
   className?: string;
 }) {
   return <div role="group" aria-label={ariaLabel} className={[
-    "inline-flex max-w-full flex-wrap gap-1 border border-white/10 bg-black/30 p-1",
+    "inline-flex max-w-full flex-wrap gap-1 border border-line bg-panel p-1",
     radiusScale.control,
     className,
   ].filter(Boolean).join(" ")}>
@@ -35,12 +35,12 @@ export default function Toggle<Value extends string>({
         disabled={option.disabled}
         onClick={() => onChange(option.value)}
         className={[
-          "border border-transparent font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-default disabled:opacity-60",
+          "border border-transparent font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-default disabled:opacity-60",
           radiusScale.control,
           controlSizes[size],
           active
             ? `${semanticColors.primary.border} ${semanticColors.primary.background} ${semanticColors.primary.text}`
-            : "text-neutral-400 hover:bg-white/[0.04] hover:text-white",
+            : "text-mute hover:bg-card hover:text-ink",
         ].join(" ")}
       >{option.label}</button>;
     })}

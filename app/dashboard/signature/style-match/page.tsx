@@ -108,19 +108,19 @@ async function SignatureStyleMatchPageContent({ searchParams }: { searchParams: 
   const profileReady = profiles.length === 90 && calibration !== null;
 
   return <div className="space-y-7 pb-12">
-    <PageHeader eyebrow="Progress / style" title="Style Match" description="Explore which historic players share patterns with one of your wins, across the opening, middlegame, and endgame." aside={<span className="text-xs tabular-nums text-neutral-400">{totalStyleMatchGames.toLocaleString()} saved wins</span>} />
+    <PageHeader eyebrow="Progress / style" title="Style Match" description="Explore which historic players share patterns with one of your wins, across the opening, middlegame, and endgame." aside={<span className="text-xs tabular-nums text-mute">{totalStyleMatchGames.toLocaleString()} saved wins</span>} />
 
-    {!profileReady && <Card role="status" className="border-amber-300/20 bg-amber-300/[0.04] text-xs text-amber-100">The style library is not available right now.</Card>}
+    {!profileReady && <Card role="status" className="border-gold/20 bg-gold/[0.04] text-xs text-gold-ink">The style library is not available right now.</Card>}
     {totalStyleMatchGames === 0 ? <Card variant="dashed" className="px-6 py-12 text-center">
       <p className="text-lg">No wins in your archive yet</p>
-      <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-neutral-500">Save a few wins to your archive and they&apos;ll be ready to explore here.</p>
+      <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-mute">Save a few wins to your archive and they&apos;ll be ready to explore here.</p>
       <Button href="/dashboard/games" variant="primary" className="mt-5">Open your games →</Button>
     </Card> : <>
       <StyleMatchAnalysis games={games} profiles={profiles} calibration={profileReady ? calibration : null} />
-      {pages > 1 && <nav aria-label="Win pages" className="flex items-center justify-between border-t border-white/10 pt-4 text-sm">
-        {page > 1 ? <Link href={`/dashboard/signature/style-match?page=${page - 1}`} className="text-neutral-300 hover:text-white">← Newer wins</Link> : <span className="text-neutral-700">← Newer wins</span>}
-        <span className="text-xs tabular-nums text-neutral-500">Page {page} / {pages}</span>
-        {page < pages ? <Link href={`/dashboard/signature/style-match?page=${page + 1}`} className="text-neutral-300 hover:text-white">Older wins →</Link> : <span className="text-neutral-700">Older wins →</span>}
+      {pages > 1 && <nav aria-label="Win pages" className="flex items-center justify-between border-t border-line pt-4 text-sm">
+        {page > 1 ? <Link href={`/dashboard/signature/style-match?page=${page - 1}`} className="text-ink/70 hover:text-ink">← Newer wins</Link> : <span className="text-faint">← Newer wins</span>}
+        <span className="text-xs tabular-nums text-mute">Page {page} / {pages}</span>
+        {page < pages ? <Link href={`/dashboard/signature/style-match?page=${page + 1}`} className="text-ink/70 hover:text-ink">Older wins →</Link> : <span className="text-faint">Older wins →</span>}
       </nav>}
     </>}
   </div>;

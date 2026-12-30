@@ -25,7 +25,7 @@ export default function DashboardControls({
       <button
         type="button"
         onClick={() => setModalOpen(true)}
-        className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-1.5 text-[11px] text-neutral-300 backdrop-blur-sm transition hover:border-white/40 hover:text-white"
+        className="rounded-full border border-line-strong bg-card px-4 py-1.5 text-[11px] text-ink/70 backdrop-blur-sm transition hover:border-line-strong hover:text-ink"
       >
         Accounts
       </button>

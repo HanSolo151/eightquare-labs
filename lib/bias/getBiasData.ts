@@ -13,7 +13,7 @@ import {
   parseSquare,
 } from "./squareGeometry";
 
-export const MIN_PROFILE_SAMPLES = 20;
+export const MIN_PROFILE_SAMPLES = 10;
 export const MIN_SQUARE_MOVES = 5;
 export const MIN_AXIS_MOVES = 10;
 const PRIOR_STRENGTH = 5;

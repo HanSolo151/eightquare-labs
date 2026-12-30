@@ -970,7 +970,7 @@ export default function GamePanel({
   if (!username) return <UsernameForm onSubmit={(name, chessName, sources) => { setProvider(sources === "chesscom" ? "chesscom" : "lichess"); setProviders(sources); setChessUsername(chessName); setUsername(name || chessName); }} />;
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center gap-4 text-sm text-neutral-500">
+      <div className="flex h-64 items-center justify-center gap-4 text-sm text-mute">
         <span className="animate-pulse">Loading games…</span>
         <Button type="button" variant="ghost" onClick={switchAccount} className="underline underline-offset-4">Switch account</Button>
       </div>
@@ -992,16 +992,16 @@ export default function GamePanel({
   const isInteractive = replay && replayStatus === "your-turn";
 
   const flagClass = (severity: FlaggedMove["severity"]) => {
-    if (severity === "high") return "border-l-2 border-amber-500/80 bg-amber-500/15 text-amber-200";
-    if (severity === "medium") return "border-l-2 border-amber-500/50 bg-amber-500/10 text-amber-200/80";
-    return "border-l-2 border-amber-500/30 bg-amber-500/5 text-neutral-300";
+    if (severity === "high") return "border-l-2 border-gold/80 bg-gold/15 text-gold-ink";
+    if (severity === "medium") return "border-l-2 border-gold/50 bg-gold/10 text-gold-ink/80";
+    return "border-l-2 border-gold/30 bg-gold/5 text-ink/70";
   };
 
   return (
     <div className="flex min-w-0 flex-col gap-6 xl:flex-row">
       <div className="flex min-w-0 flex-1 flex-col gap-6 2xl:flex-row">
          <div className="w-full max-w-[480px] shrink-0">
-         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500">
+         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mute">
           {dataFetchedAt && (
             <span>
               {username} · last updated{" "}
@@ -1015,10 +1015,10 @@ export default function GamePanel({
               <Button type="button" onClick={switchAccount}>Switch account</Button>
             </span>
           )}
-          {loadError && <span className="text-rose-300">Refresh failed: {loadError}</span>}
+          {loadError && <span className="text-neg">Refresh failed: {loadError}</span>}
           {flagAnalysisStatus && <span>{flagAnalysisStatus}</span>}
           {flagAnalysisError && (
-            <span className="text-rose-300">
+            <span className="text-neg">
               Flag analysis failed: {flagAnalysisError}
             </span>
           )}
@@ -1029,7 +1029,7 @@ export default function GamePanel({
           )}
         </div>
         {!authenticatedUserId && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.06] px-3 py-2 text-xs text-neutral-300">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-pos/20 bg-pos/[0.06] px-3 py-2 text-xs text-ink/70">
             <span>Guest preview — analysis stays in this browser only.</span>
             <Button type="button" variant="primary" onClick={() => router.push("/login")}>
               Sign in to save your games and progress →
@@ -1057,14 +1057,14 @@ export default function GamePanel({
           <>
             {activeFlag && <Card className="mb-3 p-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-sm font-medium text-neutral-100">Why this position</h2>
-                <span className="text-xs text-neutral-500">Move {activeFlag.moveNumber} · {activeFlag.san} · {activeFlag.severity} severity</span>
+                <h2 className="text-sm font-medium text-ink">Why this position</h2>
+                <span className="text-xs text-mute">Move {activeFlag.moveNumber} · {activeFlag.san} · {activeFlag.severity} severity</span>
               </div>
-              <p className="mt-2 text-sm leading-5 text-neutral-300">{activeFlag.explanation}</p>
-              <p className="mt-2 text-xs text-neutral-500">{activeFlag.cpLoss === null ? "Forced-mate evaluation" : `Eval loss: ${(activeFlag.cpLoss / 100).toFixed(1)} pawns`}{activeFlag.evalConfidence === "degraded" || activeFlag.evalConfidence === "degraded_mate_only" ? " · lower-depth estimate; review with caution" : ""}{activeFlag.timeSpentSec > 0 ? ` · played in ${activeFlag.timeSpentSec.toFixed(1)}s` : ""}</p>
+              <p className="mt-2 text-sm leading-5 text-ink/70">{activeFlag.explanation}</p>
+              <p className="mt-2 text-xs text-mute">{activeFlag.cpLoss === null ? "Forced-mate evaluation" : `Eval loss: ${(activeFlag.cpLoss / 100).toFixed(1)} pawns`}{activeFlag.evalConfidence === "degraded" || activeFlag.evalConfidence === "degraded_mate_only" ? " · lower-depth estimate; review with caution" : ""}{activeFlag.timeSpentSec > 0 ? ` · played in ${activeFlag.timeSpentSec.toFixed(1)}s` : ""}</p>
             </Card>}
-            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-neutral-400" aria-live="polite">
-              {turnMode === null ? <span className="text-neutral-500">Choosing Maia’s move…</span> : (
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-mute" aria-live="polite">
+              {turnMode === null ? <span className="text-mute">Choosing Maia’s move…</span> : (
                 <Pill>
                   {turnMode === "mimic" && game?.opponentUsername
                     ? `Opening-tree mimic · ${game.opponentUsername}`
@@ -1082,9 +1082,9 @@ export default function GamePanel({
               lastMove={lastMove}
               onUserMove={handleUserMove}
             />
-            <Card variant="muted" className="mt-3 flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm text-neutral-300">
+            <Card variant="muted" className="mt-3 flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm text-ink/70">
               <div className="flex items-center gap-2">
-                <span className={`h-2 w-2 rounded-full ${replayStatus === "your-turn" ? "animate-pulse bg-amber-400" : "bg-neutral-600"}`} />
+                <span className={`h-2 w-2 rounded-full ${replayStatus === "your-turn" ? "animate-pulse bg-gold" : "bg-faint"}`} />
                 {replayStatus === "your-turn" && "Your move"}
                 {replayStatus === "maia-thinking" && "Maia is thinking…"}
                 {replayStatus === "maia-error" && (
@@ -1097,7 +1097,7 @@ export default function GamePanel({
               </div>
 
               {replayStatus !== "game-over" && (
-                 <Button type="button" variant="ghost" size="sm" className="text-xs text-neutral-500" onClick={exitReplay}>Exit replay</Button>
+                 <Button type="button" variant="ghost" size="sm" className="text-xs text-mute" onClick={exitReplay}>Exit replay</Button>
              )}
 
             </Card>
@@ -1106,7 +1106,7 @@ export default function GamePanel({
                 shown while replay is in progress, not just at game-over. Null
                 until Phase 3's attribution logic exists — render nothing until then. */}
             {activeFlag?.pivotMove && (
-              <div className="mt-1 text-xs text-neutral-500">
+              <div className="mt-1 text-xs text-mute">
                 Pivot: {activeFlag.pivotMove.san} (ply {activeFlag.pivotMove.ply})
               </div>
             )}
@@ -1138,7 +1138,7 @@ export default function GamePanel({
                 openingTree={sameUser(opponentOpeningTree?.username, game.opponentUsername) ? opponentOpeningTree : null}
                 prewarmMimic={false}
                 inferOverride={infer}
-                boardClassName="w-full overflow-hidden rounded-lg border border-white/10 bg-[#1b1a18] p-1"
+                boardClassName="w-full overflow-hidden rounded-lg border border-line bg-card p-1"
               />
             </div>
           </>
@@ -1147,7 +1147,7 @@ export default function GamePanel({
 
       <div className="max-h-[480px] min-w-0 flex-1 overflow-y-auto">
         {data.warnings.length > 0 && (
-          <div className="mb-2 text-amber-300/80">
+          <div className="mb-2 text-gold-ink/80">
             {data.warnings.map((w) => (
               <div key={w}>{w}</div>
             ))}
@@ -1164,10 +1164,10 @@ export default function GamePanel({
                   variant="ghost"
                   onClick={() => { setPly(i + 1); exitReplay(); }}
                   aria-label={`Review move ${moveNumber}${i % 2 === 0 ? ". White" : "... Black"} ${san}`}
-                  className={`w-full justify-start border-l-2 text-left font-mono text-sm ${flag ? flagClass(flag.severity) : "border-transparent text-neutral-400"}`}
+                  className={`w-full justify-start border-l-2 text-left font-mono text-sm ${flag ? flagClass(flag.severity) : "border-transparent text-mute"}`}
                 >
                   {i % 2 === 0 ? `${moveNumber}. ` : ""}{san}
-                  {flag && <span className="ml-2 text-xs text-neutral-500">· {flag.severity}</span>}
+                  {flag && <span className="ml-2 text-xs text-mute">· {flag.severity}</span>}
                 </Button>
               </li>
             );
@@ -1177,8 +1177,8 @@ export default function GamePanel({
       </div>
 
       <div className="max-h-[480px] w-full shrink-0 overflow-y-auto xl:w-[320px]">
-        <h3 className="mb-3 text-base font-medium text-neutral-100">Flagged moves ({visibleFlags.length})</h3>
-        {visibleFlags.length === 0 && <div className="text-sm text-neutral-500">Nothing needs a closer look in this game. You can still replay any move and explore another line.</div>}
+        <h3 className="mb-3 text-base font-medium text-ink">Flagged moves ({visibleFlags.length})</h3>
+        {visibleFlags.length === 0 && <div className="text-sm text-mute">Nothing needs a closer look in this game. You can still replay any move and explore another line.</div>}
         {visibleFlags.map((flag) => (
           <VerdictCard 
             key={dismissalId(flag.gameId, flag.ply, flag.flagType)}

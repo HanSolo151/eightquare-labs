@@ -13,7 +13,7 @@ export default function SignatureRecordsPage({ searchParams }: { searchParams: P
 
 async function SignatureRecordsContent({ searchParams }: { searchParams: Promise<{ source?: string | string[] }> }) {
   const [query, userId] = await Promise.all([searchParams, auth().then((s) => getSessionUserId(s))]);
-  if (!userId) return <p className="text-sm text-neutral-400">Sign in to see your records.</p>;
+  if (!userId) return <p className="text-sm text-mute">Sign in to see your records.</p>;
   const source = await resolveSourceFilter(query.source);
   const records = await getPersonalRecords(userId, source);
 

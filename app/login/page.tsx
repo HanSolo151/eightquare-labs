@@ -39,33 +39,33 @@ export default function LoginPage() {
   }
 
   if (status === "loading") {
-    return <main className="flex min-h-screen items-center justify-center bg-black font-mono text-sm text-neutral-500">Loading…</main>;
+    return <main className="flex min-h-screen items-center justify-center bg-paper font-mono text-sm text-mute">Loading…</main>;
   }
 
   return (
-    <main className="relative isolate flex min-h-screen flex-col items-center justify-center gap-6 overflow-hidden bg-[#0b0b0d] px-6 font-sans text-white">
+    <main className="relative isolate flex min-h-screen flex-col items-center justify-center gap-6 overflow-hidden bg-paper px-6 font-sans text-ink">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-math-grid opacity-80" />
       <div className="flex flex-col items-center text-center">
         <BrandMark className="mb-4 h-10 w-[197px]" />
-        <p className="mt-3 max-w-sm text-sm leading-6 text-neutral-500">Sign in to save your games, revisit interesting positions, and keep your progress close.</p>
+        <p className="mt-3 max-w-sm text-sm leading-6 text-mute">Sign in to save your games, revisit interesting positions, and keep your progress close.</p>
       </div>
       {googleEnabled && (
         <button
           onClick={() => signIn("google", { callbackUrl: "/dashboard/home" })}
-          className="rounded-full bg-white px-7 py-2.5 text-sm font-medium text-neutral-950 transition hover:bg-neutral-200"
+          className="rounded-full bg-ink px-7 py-2.5 text-sm font-medium text-paper transition hover:opacity-90"
         >
           Continue with Google
         </button>
       )}
       {emailState === "sent" ? (
         <div className="flex max-w-sm flex-col items-center gap-2 text-center">
-          <p className="text-sm text-emerald-300">Check your email — we sent a sign-in link to {email.trim()}.</p>
+          <p className="text-sm text-pos">Check your email — we sent a sign-in link to {email.trim()}.</p>
           {devLink && (
-            <a href={devLink} className="font-mono text-xs text-amber-300 underline break-all">
+            <a href={devLink} className="font-mono text-xs text-gold-ink underline break-all">
               Dev mode: open link directly
             </a>
           )}
-          <button onClick={() => { setEmailState("idle"); setEmail(""); }} className="mt-1 text-xs text-neutral-500 hover:text-neutral-300">
+          <button onClick={() => { setEmailState("idle"); setEmail(""); }} className="mt-1 text-xs text-mute hover:text-ink/70">
             Use a different email
           </button>
         </div>
@@ -80,25 +80,25 @@ export default function LoginPage() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@email.com"
-            className="w-full rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm text-white outline-none transition placeholder:text-neutral-600 focus:border-white/40"
+            className="w-full rounded-full border border-line-strong bg-card px-5 py-2.5 text-sm text-ink outline-none transition placeholder:text-mute focus:border-line-strong"
           />
           <button
             type="submit"
             disabled={emailState === "sending" || !email.trim()}
-            className="shrink-0 rounded-full border border-white/20 px-5 py-2.5 text-sm text-neutral-200 transition hover:border-white/50 hover:text-white disabled:opacity-40"
+            className="shrink-0 rounded-full border border-line-strong px-5 py-2.5 text-sm text-ink transition hover:border-line-strong hover:text-ink disabled:opacity-40"
           >
             {emailState === "sending" ? "Sending…" : "Email me a link"}
           </button>
         </form>
       )}
-      {emailState === "error" && <p className="text-xs text-rose-300">{emailMessage}</p>}
+      {emailState === "error" && <p className="text-xs text-neg">{emailMessage}</p>}
       <button
         onClick={() => signIn("lichess", { callbackUrl: "/dashboard/home" })}
-        className="rounded-full border border-white/20 px-7 py-2.5 text-sm text-neutral-300 transition hover:border-white/50 hover:text-white"
+        className="rounded-full border border-line-strong px-7 py-2.5 text-sm text-ink/70 transition hover:border-line-strong hover:text-ink"
       >
         {googleEnabled ? "Link or sign in with Lichess" : "Sign in with Lichess"}
       </button>
-      <p className="max-w-sm text-center text-xs leading-5 text-neutral-600">
+      <p className="max-w-sm text-center text-xs leading-5 text-mute">
         Chess.com accounts are linked from the dashboard after sign-in via a profile verification code.
       </p>
     </main>
