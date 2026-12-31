@@ -863,7 +863,12 @@ export default function GamePanel({
         setReplayStatus("your-turn");
       }
     } catch (err) {
-      if (isMaiaWorkerStopped(err)) return;
+      if (isMaiaWorkerStopped(err)) {
+        // The worker was restarted mid-turn; surface the error state so the
+        // replay isn't stuck on "Maia is thinking…" with no way forward.
+        if (!stale()) setReplayStatus("maia-error");
+        return;
+      }
       console.error("runMaiaTurn failed:", err);
       if (!stale()) setReplayStatus("maia-error");
     } finally {

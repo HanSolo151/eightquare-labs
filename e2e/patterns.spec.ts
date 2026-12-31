@@ -17,6 +17,7 @@ test.describe("Patterns drill-downs", () => {
     await page.goto("/dashboard/signature/patterns");
     await expect(page.getByRole("heading", { name: "Blind Spots" })).toBeVisible();
 
+    await page.getByRole("button", { name: "By phase" }).click();
     await page.getByRole("link", { name: /^Middlegame, high: .*Filter games$/ }).click();
     await expect(page).toHaveURL(/\/dashboard\/games\?/);
     expect(new URL(page.url()).searchParams.get("phase")).toBe("middlegame");

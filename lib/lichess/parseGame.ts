@@ -1,4 +1,5 @@
 import type { ParsedGame } from "@/types";
+import { classifyOpening, movesToUci, openingNameForEco } from "@/lib/openings/classify";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -57,7 +58,13 @@ export function parseGame(raw: unknown, forUsername: string): ParsedGame | null 
   const clockInitialSec = rating(clock.initial);
   const clockIncrementSec = rating(clock.increment);
   const opening = record(raw.opening);
+  const openingEco = text(opening.eco);
   const opponentUser = record(opponent.user);
+  // Lichess omits `opening` on some games; classify the line from the moves
+  // before falling back to the bare ECO name.
+  const openingName = text(opening.name)
+    ?? classifyOpening(movesToUci(moveArray) ?? [])
+    ?? openingNameForEco(openingEco);
 
   return {
     id: raw.id,
@@ -69,8 +76,8 @@ export function parseGame(raw: unknown, forUsername: string): ParsedGame | null 
     clocks: clockArray,
     clockInitialSec: clockInitialSec !== null && clockInitialSec >= 0 ? clockInitialSec : null,
     clockIncrementSec: clockIncrementSec !== null && clockIncrementSec >= 0 ? clockIncrementSec : null,
-    openingName: text(opening.name),
-    openingEco: text(opening.eco),
+    openingName,
+    openingEco,
     result: deriveResult(raw, playerColor),
     rated: raw.rated === true,
     speed: text(raw.speed),

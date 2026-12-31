@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "demo": "node scripts/demo.mjs",
+    "build": "prisma generate && next build",
     "convert:bigshots": "tsx scripts/convert-bigshot-archives.ts",
     "ingest:bigshots": "tsx scripts/ingest-bigshots.ts",
     "ingest:bigshots:staged": "tsx scripts/ingest-bigshots-staged.ts",
@@ -35,7 +36,8 @@
     "prisma": "^6.19.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "stockfish": "^19.0.1"
+    "stockfish": "^19.0.1",
+    "three": "^0.188.0"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2"
@@ -46,6 +48,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.188.0",
     "eslint": "^9",
     "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",

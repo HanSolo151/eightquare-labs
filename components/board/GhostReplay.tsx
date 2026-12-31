@@ -19,7 +19,7 @@ import Card from "@/components/ui/Card";
 import PageHeader from "@/components/ui/PageHeader";
 import Pill from "@/components/ui/Pill";
 import { generateEngineBaseline, generateMaiaVsEngine } from "@/lib/ghost/generateProgression";
-import { getCachedProgression, putCachedProgression, type CachedProgression, type ProgressionLine } from "@/lib/ghost/progressionCache";
+import { loadProgression, putCachedProgression, saveRemoteProgression, type CachedProgression, type ProgressionLine } from "@/lib/ghost/progressionCache";
 
 type ProgressionContent = Omit<CachedProgression, "key" | "version" | "generatedAt">;
 
@@ -237,15 +237,18 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
     const predictedRating = maiaRating;
     const otherRating = opponentRating;
     setProgressionFeedbackKey(continuationPositionKey);
-    setProgressionStage(force ? "Regenerating the continuation…" : "Checking this browser for a saved continuation…");
+    setProgressionStage(force ? "Regenerating the continuation…" : "Checking for a saved continuation…");
     setProgressionError(null);
     setProgressionNotice(null);
     try {
-      const cached = force ? null : await getCachedProgression(moment.gameId, startingPly).catch(() => null);
+      const loaded = force ? null : await loadProgression(moment.gameId, startingPly).catch(() => null);
+      const cached = loaded?.value ?? null;
       if (request !== progressionRequestRef.current) return;
       if (cached && cached.startingFen === startingFen && cached.userRating === predictedRating) {
         setProgression(cached);
-        setProgressionNotice("Loaded from this browser’s saved continuations.");
+        setProgressionNotice(loaded?.remote
+          ? "Loaded from your account — syncs across devices."
+          : "Loaded from this browser’s saved continuations.");
         setProgressionStage(null);
         return;
       }
@@ -273,13 +276,14 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
         lines: [engineLine, maiaLine] as [ProgressionLine, ProgressionLine],
       };
       setProgression(generated);
-      setProgressionStage("Saving this continuation on this device…");
+      setProgressionStage("Saving this continuation…");
       try {
         await putCachedProgression(generated);
-        setProgressionNotice("Saved in this browser. Continuations do not sync across devices.");
-      } catch {
-        setProgressionNotice("Continuation generated, but this browser could not save a local copy.");
-      }
+      } catch { /* IndexedDB is a best-effort offline copy */ }
+      const remoteSaved = await saveRemoteProgression(generated).catch(() => false);
+      setProgressionNotice(remoteSaved
+        ? "Saved to your account — syncs across devices."
+        : "Continuation generated and saved in this browser only — it won’t follow you to another device.");
       if (request === progressionRequestRef.current) setProgressionStage(null);
     } catch (err) {
       if (request !== progressionRequestRef.current) return;
@@ -295,14 +299,17 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
 
     if (currentPly >= moment.moves.length || new Chess(currentFen).isGameOver()) return () => { cancelled = true; };
 
-    void getCachedProgression(moment.gameId, currentPly).then((cached) => {
+    void loadProgression(moment.gameId, currentPly).then((loaded) => {
+      const cached = loaded?.value ?? null;
       if (cancelled || request !== progressionRequestRef.current) return;
       if (cached && cached.startingFen === currentFen && cached.userRating === maiaRating) {
         setProgression(cached);
         setProgressionFeedbackKey(continuationPositionKey);
         setProgressionStage(null);
         setProgressionError(null);
-        setProgressionNotice("Loaded from this browser’s saved continuations.");
+        setProgressionNotice(loaded?.remote
+          ? "Loaded from your account — syncs across devices."
+          : "Loaded from this browser’s saved continuations.");
       } else if (continuationRequestedRef.current) {
         debounceTimer = setTimeout(() => {
           if (!cancelled && request === progressionRequestRef.current) void generateContinuation(false);
@@ -552,7 +559,7 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
           {line.stopReason && <span className={`mt-2 block text-[11px] ${line.decisive ? "text-gold-ink/80" : "text-mute"}`}>{line.stopReason}</span>}
         </Button>)}
         <p className="text-[11px] text-mute">Tiles fade as the line gets speculative — treat the tail as a vibe, not a forecast.</p>
-        <p className="text-[10px] text-mute">Saved in this browser only — won&apos;t follow you to another device.</p>
+        <p className="text-[10px] text-mute">Continuations save to your account and sync across devices.</p>
       </div>}
     </section>
 

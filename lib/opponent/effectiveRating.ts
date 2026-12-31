@@ -1,3 +1,4 @@
+import { isDemoMode } from "@/lib/demo/mode";
 import { prisma } from "@/lib/prisma";
 import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
@@ -12,7 +13,8 @@ export interface EffectiveRatingSignal {
 export async function getEffectiveRatingSignals(userId: string, opponentUsernames: string[], source: SourceFilter = "all"): Promise<Map<string, EffectiveRatingSignal>> {
   const normalized = [...new Set(opponentUsernames.map((name) => name.trim().toLowerCase()).filter(Boolean))];
   const result = new Map<string, EffectiveRatingSignal>(normalized.map((name) => [name, { fires: false, gamesCount: 0, avgRating: null }]));
-  if (normalized.length === 0) return result;
+  // Demo opponents are invented, so there is no history for Maia to copy.
+  if (normalized.length === 0 || isDemoMode) return result;
 
   const games = await prisma.game.findMany({
     where: {

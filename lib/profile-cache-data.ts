@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { openingDisplayName } from "@/lib/openings/classify";
 import { getBiasData, type BiasData } from "@/lib/bias/getBiasData";
 import type { FlaggedMove } from "@/types";
 import type { ProfileFlaggedMoment, UserProfileCache } from "@/lib/profile-cache-types";
@@ -47,7 +48,7 @@ function toProfileFlag(flag: {
     gameId: flag.game.lichessGameId,
     internalGameId: flag.game.id,
     opponentUsername: flag.game.opponentUsername,
-    openingName: flag.game.openingName,
+    openingName: openingDisplayName(flag.game.openingName, flag.game.openingEco),
     openingEco: flag.game.openingEco,
     result: flag.game.result === "win" || flag.game.result === "loss" ? flag.game.result : "draw",
     playedAt: flag.game.lichessCreatedAt?.getTime() ?? null,

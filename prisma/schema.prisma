@@ -42,6 +42,9 @@ model User {
   dailyPuzzleStates      DailyPuzzleState[]
   resolvedSparPositions  ResolvedSparPosition[]
   vanityEvaluationJobs   VanityEvaluationJob[]
+  gameContinuations      GameContinuation[]
+  sparAttempts           SparAttempt[]
+  styleSnapshots         StyleSnapshot[]
 }
 
 // Bound chess-platform identities. A User signs in once (Google/Email) and
@@ -107,6 +110,8 @@ model Game {
   flags                 FlaggedMove[]
   resolvedSparPositions ResolvedSparPosition[]
   vanityEvaluationJob   VanityEvaluationJob?
+  continuations         GameContinuation[]
+  sparAttempts          SparAttempt[]
 
   createdAt DateTime @default(now())
 
@@ -203,6 +208,23 @@ model BiasProfile {
   builtAt          DateTime @default(now())
 }
 
+// Periodic rolling-window aggregates powering the drift timeline and the
+// "then vs now" heatmap. Written at most weekly per user.
+model StyleSnapshot {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  takenAt    DateTime @default(now())
+  /// Per-phase mean style vectors over the snapshot window: { opening: StyleVector, ... }
+  vectors    Json     @default("{}")
+  /// SquareStats map folded over the window's games — same shape as BiasProfile.squareBias.
+  squareBias Json     @default("{}")
+  gameCount  Int      @default(0)
+  flagCount  Int      @default(0)
+
+  @@index([userId, takenAt])
+}
+
 // Keyed by the stable game + ply pair because FlaggedMove rows are replaced
 // on re-evaluation. Progress therefore survives analysis refreshes.
 model DailyPuzzleState {
@@ -233,6 +255,45 @@ model ResolvedSparPosition {
   resolvedAt DateTime @default(now())
 
   @@unique([userId, gameId, ply])
+  @@index([userId])
+  @@index([gameId])
+}
+
+// A generated "what happens next" continuation, synced across devices.
+// Keyed by game + ply like ResolvedSparPosition so revisiting a position
+// reuses the same lines; IndexedDB remains the offline read cache.
+model GameContinuation {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId      String
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  ply         Int
+  startingFen String
+  userRating  Int?
+  lines       Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, gameId, ply])
+  @@index([userId])
+}
+
+// One row per finished spar — win, draw, or loss — with enough context to
+// tell "found it clean" apart from "needed the hint" or "got mated".
+// ResolvedSparPosition stays the resolved-set; this is the attempt log.
+model SparAttempt {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId     String
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  ply        Int
+  outcome    String   // win | draw | loss
+  plies      Int      @default(0)
+  usedAssist Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
   @@index([userId])
   @@index([gameId])
 }

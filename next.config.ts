@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The developer badge would sit on top of the navigation in the demo.
+  ...(process.env.DEMO_LOGIN === "1" ? { devIndicators: false as const } : {}),
   /* config options here */
   experimental: {
     agentFeedback: true,

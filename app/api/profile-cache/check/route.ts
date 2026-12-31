@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { fetchGames, LichessFetchError } from "@/lib/lichess/fetchGames";
+import { isDemoMode } from "@/lib/demo/mode";
 
 const NEW_GAME_CHECK_LIMIT = 100;
 
@@ -11,6 +12,8 @@ export async function GET() {
   const session = await auth();
   const userId = getSessionUserId(session);
   if (!userId) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // The sample account does not exist on Lichess.
+  if (isDemoMode) return NextResponse.json({ userId, newGamesCount: 0, capped: false, lastGameTimestamp: null });
 
   try {
     const user = await prisma.user.findUnique({

@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import type { ParsedGame } from "@/types";
+import { classifyOpening, movesToUci, openingNameForEco } from "@/lib/openings/classify";
 
 /** "H:MM:SS.d" / "M:SS.d" / seconds → centiseconds, matching Lichess `clocks`. */
 function clockToCentiseconds(raw: string): number | null {
@@ -69,7 +70,12 @@ export function parsePgn(item: Record<string, unknown>, username: string): Parse
     moves,
     clocks: clocks && clocks.length === moves.length ? clocks : null,
     clockInitialSec: initial, clockIncrementSec: increment,
-    openingName: headers.Opening ?? null, openingEco: headers.ECO ?? null,
+    // Chess.com PGNs carry an ECO code but usually no Opening tag, so fall
+    // back to classifying the line from the moves, then to the ECO name.
+    openingName: (typeof headers.Opening === "string" && headers.Opening.trim() ? headers.Opening.trim() : null)
+      ?? classifyOpening(movesToUci(moves) ?? [])
+      ?? openingNameForEco(typeof headers.ECO === "string" ? headers.ECO : null),
+    openingEco: headers.ECO ?? null,
     result: outcome, rated: item.rated === true, speed: typeof item.time_class === "string" ? item.time_class : null,
     createdAt: typeof item.end_time === "number" ? item.end_time * 1000 : null };
 }

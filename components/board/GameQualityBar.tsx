@@ -88,7 +88,9 @@ export default function GameQualityBar({
     const playerSegments = segments.filter((segment) => segment.kind !== "opponent" && segment.kind !== "unknown");
     const blunders = segments.filter((segment) => segment.kind === "blunder").length;
     const matches = segments.filter((segment) => segment.kind === "match").length;
-    return { segments, stats: { evaluated: playerSegments.length, blunders, matches } };
+    const clean = segments.filter((segment) => segment.kind === "match" || segment.kind === "good").length;
+    const accuracy = playerSegments.length > 0 ? Math.round((100 * clean) / playerSegments.length) : null;
+    return { segments, stats: { evaluated: playerSegments.length, blunders, matches, accuracy } };
   }, [moves, evalPoints, playerColor]);
 
   if (moves.length === 0) return null;
@@ -99,7 +101,7 @@ export default function GameQualityBar({
         <span>Your decisions</span>
         <span className="normal-case tracking-normal">
           {stats.evaluated > 0
-            ? `${stats.matches} engine-best · ${stats.blunders} ${stats.blunders === 1 ? "blunder" : "blunders"}`
+            ? `${stats.accuracy}% accurate · ${stats.matches} engine-best · ${stats.blunders} ${stats.blunders === 1 ? "blunder" : "blunders"}`
             : "Not enough evaluation depth yet"}
         </span>
       </div>

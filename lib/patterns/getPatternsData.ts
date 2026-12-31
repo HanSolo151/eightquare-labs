@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getBiasData, type BiasData } from "@/lib/bias/getBiasData";
+import { getGhostHeatmapDelta, type GhostHeatmapDelta } from "@/lib/style/snapshots";
 import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 import type { GamePhase, WeaknessPattern } from "@/types";
 
@@ -101,12 +102,13 @@ export interface PatternsData {
   heatmap: PatternsHeatmap;
   weaknessPatterns: PatternsWeaknessPattern[];
   bias: PatternsBias;
+  ghost: GhostHeatmapDelta | null;
   meta: { gamesEvaluated: number; gamesFetched: number; confidence: string };
 }
 
 export async function getPatternsData(userId: string, source: SourceFilter = "all"): Promise<PatternsData> {
   const sourceWhere = gameSourceWhere(source);
-  const [games, flags, weaknessRow, bias] = await Promise.all([
+  const [games, flags, weaknessRow, bias, ghost] = await Promise.all([
     prisma.game.findMany({
       where: { userId, ...sourceWhere },
       select: { id: true, openingName: true, openingEco: true },
@@ -123,6 +125,7 @@ export async function getPatternsData(userId: string, source: SourceFilter = "al
     }),
     prisma.weaknessProfileRow.findUnique({ where: { userId } }),
     getBiasData(userId, source),
+    source === "all" ? getGhostHeatmapDelta(userId) : Promise.resolve(null),
   ]);
 
   // --- Openings ranked by blunder rate ---------------------------------
@@ -220,6 +223,7 @@ export async function getPatternsData(userId: string, source: SourceFilter = "al
     heatmap,
     weaknessPatterns,
     bias,
+    ghost,
     meta: {
       gamesEvaluated: weaknessRow?.gamesEvaluated ?? 0,
       gamesFetched: weaknessRow?.gamesFetched ?? 0,

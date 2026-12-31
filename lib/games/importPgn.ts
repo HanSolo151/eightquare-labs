@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 import { createHash } from "node:crypto";
 import type { ParsedGame } from "@/types";
+import { classifyOpening, movesToUci, openingNameForEco } from "@/lib/openings/classify";
 
 export interface PgnImportResult {
   game: ParsedGame;
@@ -77,7 +78,9 @@ export function parsePgnGame(pgn: string, playerColor: "white" | "black"): PgnIm
       clocks: null,
       clockInitialSec: null,
       clockIncrementSec: null,
-      openingName: headerString(header.Opening) ?? headerString(header.Variation),
+      openingName: headerString(header.Opening) ?? headerString(header.Variation)
+        ?? classifyOpening(movesToUci(moves) ?? [])
+        ?? openingNameForEco(headerString(header.ECO)),
       openingEco: headerString(header.ECO),
       result,
       rated: false,

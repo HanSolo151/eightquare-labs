@@ -4,7 +4,6 @@ import { boardToTensor, mirrorUci } from "../../lib/maia/boardToTensor";
 import { eloToBucket } from "../../lib/maia/eloBuckets";
 import { normalizeMaiaLogits } from "../../lib/maia/float16Logits";
 import { indexToUci, loadMoveVocab } from "../../lib/maia/moveVocab";
-import { float32ArrayToFloat16Bits } from "../../lib/maia/float16";
 
 type InferenceRequest = {
   type: "infer";
@@ -44,7 +43,6 @@ type WorkerResponse =
       topMoveIndex: number;
       topMoveUci: string;
       logitsMaia: Float32Array;
-      logitsValue: number | null;
     }
   | {
       type: "match";
@@ -64,6 +62,13 @@ function getSession(modelPath: string): Promise<ort.InferenceSession> {
   if (!sessionPromise) {
     sessionPromise = ort.InferenceSession.create(modelPath, {
       executionProviders: ["wasm"],
+    });
+    // A rejected session promise must not be cached: otherwise one transient
+    // failure (WASM init, fetch, session mismatch) poisons every later infer.
+    sessionPromise.catch(() => {
+      if (sessionPromises.get(modelPath) === sessionPromise) {
+        sessionPromises.delete(modelPath);
+      }
     });
     sessionPromises.set(modelPath, sessionPromise);
   }
@@ -189,13 +194,6 @@ async function infer(request: InferenceRequest): Promise<WorkerResponse> {
   if (!logitsMaia || logitsMaia.length === 0) {
     throw new Error("Maia ONNX returned invalid move logits.");
   }
-  // The base Maia-2 export also carries a scalar value head (side-to-move
-  // perspective, roughly [-1, 1]). The Maia4All player model has no such
-  // output, so this stays null there.
-  const valueData = normalizeMaiaLogits(results["logits_value"]?.data);
-  const logitsValue = valueData && valueData.length > 0 && Number.isFinite(valueData[0])
-    ? valueData[0]
-    : null;
 
   let topIdx = 0;
   let topVal = -Infinity;
@@ -223,7 +221,6 @@ async function infer(request: InferenceRequest): Promise<WorkerResponse> {
     topMoveIndex,
     topMoveUci,
     logitsMaia,
-    logitsValue,
   };
 }
 
@@ -349,8 +346,14 @@ async function matchPrototype(request: MatchRequest): Promise<WorkerResponse> {
   };
 }
 
-self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
-  const request = event.data;
+// An ONNX session throws if a second run starts before the first one ends, for
+// example when a player moves while the model is still warming up.
+let queue: Promise<void> = Promise.resolve();
+self.onmessage = (event: MessageEvent<WorkerRequest>) => {
+  queue = queue.then(() => handleRequest(event.data));
+};
+
+async function handleRequest(request: WorkerRequest): Promise<void> {
   try {
     const response = request.type === "infer"
       ? await infer(request)
@@ -364,5 +367,39 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       error: error instanceof Error ? error.message : String(error),
     });
   }
-};
+}
 
+// Minimal float32 -> IEEE 754 float16 bit converter.
+function float32ArrayToFloat16Bits(arr: Float32Array): Uint16Array {
+  const out = new Uint16Array(arr.length);
+  for (let i = 0; i < arr.length; i++) {
+    out[i] = float32ToFloat16Bits(arr[i]);
+  }
+  return out;
+}
+
+function float32ToFloat16Bits(val: number): number {
+  const floatView = new Float32Array(1);
+  const int32View = new Int32Array(floatView.buffer);
+  floatView[0] = val;
+  const x = int32View[0];
+
+  let bits = (x >> 16) & 0x8000; // sign
+  let m = (x >> 12) & 0x07ff; // mantissa
+  const e = (x >> 23) & 0xff; // exponent
+
+  if (e < 103) return bits;
+  if (e > 142) {
+    bits |= 0x7c00;
+    bits |= (e === 255 ? 0 : 1) && (x & 0x007fffff ? 1 : 0) ? 0x200 : 0;
+    return bits;
+  }
+  if (e < 113) {
+    m |= 0x0800;
+    bits |= (m >> (114 - e)) + ((m >> (113 - e)) & 1);
+    return bits;
+  }
+  bits |= ((e - 112) << 10) | (m >> 1);
+  bits += m & 1;
+  return bits;
+}

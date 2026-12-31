@@ -12,6 +12,7 @@ import Card from "@/components/ui/Card";
 import SignatureShareCard from "@/components/dashboard/SignatureShareCard";
 import AntiSignatureCard from "@/components/dashboard/AntiSignatureCard";
 import WhatChangedCard from "@/components/dashboard/WhatChangedCard";
+import GnarlyMoment from "@/components/dashboard/GnarlyMoment";
 import Eyebrow from "@/components/ui/Eyebrow";
 
 const phases = ["opening", "middlegame", "endgame"] as const;
@@ -70,6 +71,14 @@ async function ProgressPageContent({ searchParams }: { searchParams: Promise<{ s
 
     <AntiSignatureCard data={antiSignature} />
     <WhatChangedCard data={whatChanged} />
+
+    <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <Eyebrow>A moment worth replaying</Eyebrow>
+        <p className="mt-2 text-sm leading-6 text-mute">Pull a random flagged decision from your archive — board, eval swing, and who your style sits closest to — with a link you can share anywhere.</p>
+      </div>
+      <GnarlyMoment />
+    </Card>
 
     <section>
       <div className="mb-3">

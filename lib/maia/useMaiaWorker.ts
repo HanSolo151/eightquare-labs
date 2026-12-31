@@ -39,6 +39,10 @@ export function useMaiaWorker(enabled = true) {
   const workerRef = useRef<Worker | null>(null);
   const pendingRef = useRef<Map<string, PendingRequest>>(new Map());
   const [workerGeneration, setWorkerGeneration] = useState(0);
+  const enabledRef = useRef(enabled);
+  useEffect(() => {
+    enabledRef.current = enabled;
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -94,23 +98,31 @@ export function useMaiaWorker(enabled = true) {
     setWorkerGeneration((generation) => generation + 1);
   }, []);
 
-  const infer = useCallback(
-    (
-      fen: string,
-      selfRating: number | null,
-      oppRating: number | null,
-      playerId?: number,
-    ) => {
-      return new Promise<MaiaInferenceResult>((resolve, reject) => {
+  /** Resolves once a worker exists (e.g. right after restart()); rejects if
+   * the hook is disabled or no worker appears within the timeout. */
+  const waitForWorker = useCallback((timeoutMs = 15_000): Promise<Worker> => {
+    return new Promise<Worker>((resolve, reject) => {
+      const deadline = Date.now() + timeoutMs;
+      const poll = () => {
         const worker = workerRef.current;
-        if (!worker) {
-          reject(new Error("Worker not initialized"));
+        if (worker) { resolve(worker); return; }
+        if (!enabledRef.current || Date.now() > deadline) {
+          reject(new Error("Maia worker is not available."));
           return;
         }
+        setTimeout(poll, 50);
+      };
+      poll();
+    });
+  }, []);
+
+  const postToWorker = useCallback(
+    <T,>(worker: Worker, message: Record<string, unknown>, type: "infer" | "match"): Promise<T> => {
+      return new Promise<T>((resolve, reject) => {
         const id = crypto.randomUUID();
-        pendingRef.current.set(id, { type: "infer", resolve, reject });
+        pendingRef.current.set(id, { type, resolve, reject } as PendingRequest);
         try {
-          worker.postMessage({ type: "infer", id, fen, selfRating, oppRating, playerId });
+          worker.postMessage({ ...message, id });
         } catch (error) {
           pendingRef.current.delete(id);
           reject(error instanceof Error ? error : new Error(String(error)));
@@ -120,26 +132,58 @@ export function useMaiaWorker(enabled = true) {
     []
   );
 
+  const infer = useCallback(
+    (
+      fen: string,
+      selfRating: number | null,
+      oppRating: number | null,
+      playerId?: number,
+    ) => {
+      const attempt = () => {
+        const worker = workerRef.current;
+        if (!worker) return waitForWorker().then((ready) =>
+          postToWorker<MaiaInferenceResult>(ready, { type: "infer", fen, selfRating, oppRating, playerId }, "infer")
+        );
+        return postToWorker<MaiaInferenceResult>(worker, { type: "infer", fen, selfRating, oppRating, playerId }, "infer");
+      };
+      return attempt().catch((error) => {
+        // Any inference failure gets exactly one worker rebuild + retry, so a
+        // dead worker or a poisoned ONNX session ("Session mismatch") heals
+        // instead of leaving Maia unavailable until remount. AbortError means
+        // the caller went away (unmount/restart), so it is not retried.
+        if (isMaiaWorkerStopped(error)) return Promise.reject(error);
+        restart();
+        return waitForWorker().then(() => postToWorker<MaiaInferenceResult>(
+          workerRef.current as Worker,
+          { type: "infer", fen, selfRating, oppRating, playerId },
+          "infer",
+        ));
+      });
+    },
+    [postToWorker, restart, waitForWorker]
+  );
+
   const matchPrototype = useCallback((
     gameMoveUcis: string[][],
     playerName?: string | null,
   ) => {
-    return new Promise<MaiaPrototypeMatch | null>((resolve, reject) => {
+    const attempt = () => {
       const worker = workerRef.current;
-      if (!worker) {
-        reject(new Error("Worker not initialized"));
-        return;
-      }
-      const id = crypto.randomUUID();
-      pendingRef.current.set(id, { type: "match", resolve, reject });
-      try {
-        worker.postMessage({ type: "match", id, gameMoveUcis, playerName });
-      } catch (error) {
-        pendingRef.current.delete(id);
-        reject(error instanceof Error ? error : new Error(String(error)));
-      }
+      const message = { type: "match", gameMoveUcis, playerName };
+      return worker
+        ? postToWorker<MaiaPrototypeMatch | null>(worker, message, "match")
+        : waitForWorker().then((ready) => postToWorker<MaiaPrototypeMatch | null>(ready, message, "match"));
+    };
+    return attempt().catch((error) => {
+      if (isMaiaWorkerStopped(error)) return Promise.reject(error);
+      restart();
+      return waitForWorker().then(() => postToWorker<MaiaPrototypeMatch | null>(
+        workerRef.current as Worker,
+        { type: "match", gameMoveUcis, playerName },
+        "match",
+      ));
     });
-  }, []);
+  }, [postToWorker, restart, waitForWorker]);
 
   return { infer, matchPrototype, restart };
 }

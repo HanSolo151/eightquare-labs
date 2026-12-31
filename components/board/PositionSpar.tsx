@@ -31,7 +31,7 @@ type SparStatus = "loading-style" | "loading-maia" | "your-turn" | "maia-thinkin
 type SparMode = "maia" | "mimic";
 function withTimeout<T>(promise: Promise<T>, milliseconds: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Maia did not respond within 60 seconds. Retry to restart the local model worker.")), milliseconds);
+    const timer = setTimeout(() => reject(new Error(`Maia did not respond within ${Math.round(milliseconds / 1000)} seconds. Retry to restart the local model worker.`)), milliseconds);
     promise.then(
       (value) => { clearTimeout(timer); resolve(value); },
       (error) => { clearTimeout(timer); reject(error); },
@@ -104,6 +104,8 @@ export default function PositionSpar({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resolutionMessage, setResolutionMessage] = useState<string | null>(null);
   const resolutionAttemptedRef = useRef(false);
+  const attemptRecordedRef = useRef(false);
+  const maiaAbortRetriedRef = useRef(false);
   const autoStartHandledRef = useRef(false);
   const assistSessionRef = useRef(0);
   const assistWasUsedRef = useRef(false);
@@ -173,13 +175,42 @@ export default function PositionSpar({
     }
   }
 
+  /** Best-effort spar outcome log. Unlike saveResolution this also records
+   * losses and assist-assisted finishes — it feeds attempt statistics, not
+   * the resolved-position queue. */
+  async function saveAttempt(outcome: "win" | "draw" | "loss") {
+    if (!resolution || attemptRecordedRef.current) return;
+    attemptRecordedRef.current = true;
+    try {
+      await fetch("/api/spar/attempt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gameId: resolution.gameId,
+          ply: resolution.ply,
+          outcome,
+          plies: chessRef.current?.history().length ?? 0,
+          usedAssist: assistWasUsedRef.current,
+        }),
+      });
+    } catch { /* attempt logging is best-effort */ }
+  }
+
   function finishIfOver(chess: Chess) {
     if (!chess.isGameOver()) return false;
     setStatus("game-over");
     if (chess.history().length > 0) {
-      if (chess.isDraw()) void saveResolution("draw");
-      else if (chess.isCheckmate() && chess.turn() !== (humanColor === "white" ? "w" : "b")) {
-        void saveResolution("win");
+      const humanTurn = humanColor === "white" ? "w" : "b";
+      if (chess.isDraw()) {
+        void saveResolution("draw");
+        void saveAttempt("draw");
+      } else if (chess.isCheckmate()) {
+        if (chess.turn() !== humanTurn) {
+          void saveResolution("win");
+          void saveAttempt("win");
+        } else {
+          void saveAttempt("loss");
+        }
       }
     }
     return true;
@@ -194,9 +225,12 @@ export default function PositionSpar({
     let warmPromise: Promise<unknown> = Promise.resolve();
     if (prewarmMaia) {
       const initialFen = fen;
-      const promise = withTimeout(infer(initialFen, maiaRating, humanRating), 60_000);
+      // Store the raw inference so playMaia can keep waiting on it past the
+      // warm-up's own 60s budget — the first model load can be slow, and a
+      // timed-out warm must not poison the spar's first move.
+      const promise = infer(initialFen, maiaRating, humanRating);
       warmInferenceRef.current = { fen: initialFen, selfRating: maiaRating, oppRating: humanRating, promise };
-      warmPromise = promise.then(() => {
+      warmPromise = withTimeout(promise, 60_000).then(() => {
         if (!cancelled) setMaiaWarmState("ready");
       }).catch((err) => {
         if (warmInferenceRef.current?.promise === promise) warmInferenceRef.current = null;
@@ -242,6 +276,8 @@ export default function PositionSpar({
     const isStale = () => sessionRef.current !== session;
     const shouldAssist = assistEnabled;
     const assistRequest = assistSessionRef.current;
+    // A manual retry from the error state gets a fresh abort budget.
+    if (status === "error") maiaAbortRetriedRef.current = false;
     setStatus("loading-maia");
     setErrorMessage(null);
     try {
@@ -261,7 +297,13 @@ export default function PositionSpar({
           ? warm.promise
           : null;
         if (warmed) warmInferenceRef.current = null;
-        const inference = await (warmed ?? withTimeout(infer(inferenceFen, maiaRating, humanRating), 60_000));
+        // Reuse the in-flight warm inference when it covers this position;
+        // if it failed, fall back to a fresh inference on the current worker.
+        const inference = await withTimeout(
+          (warmed ?? infer(inferenceFen, maiaRating, humanRating))
+            .catch(() => infer(inferenceFen, maiaRating, humanRating)),
+          120_000,
+        );
         if (isStale()) return;
         setStatus("maia-thinking");
         uci = await selectTopLegalMaiaMove(inferenceFen, inference.logitsMaia);
@@ -289,13 +331,24 @@ export default function PositionSpar({
       chessRef.current = chess;
       setLastMove([move.from as Key, move.to as Key]);
       setSparFen(chess.fen());
+      maiaAbortRetriedRef.current = false;
       if (!finishIfOver(chess)) {
         setDests(legalDests(chess));
         setStatus("your-turn");
         if (shouldAssist) void runAssist(chess.fen(), session, assistRequest);
       }
     } catch (err) {
-      if (isStale() || isMaiaWorkerStopped(err)) return;
+      if (isStale()) return;
+      // A worker restart (e.g. a concurrent inference recovering from a dead
+      // session) aborts in-flight requests. Retry once on the fresh worker
+      // instead of leaving the spar stuck on "Loading Maia…".
+      if (isMaiaWorkerStopped(err) && !maiaAbortRetriedRef.current) {
+        maiaAbortRetriedRef.current = true;
+        window.setTimeout(() => {
+          if (!isStale() && chessRef.current === chess) void playMaia(chess, session);
+        }, 600);
+        return;
+      }
       console.error("Maia spar move failed:", err);
       if (!inferOverride) localMaia.restart();
       setErrorMessage(err instanceof Error ? err.message : String(err));
@@ -349,6 +402,8 @@ export default function PositionSpar({
     setErrorMessage(null);
     setResolutionMessage(null);
     resolutionAttemptedRef.current = false;
+    attemptRecordedRef.current = false;
+    maiaAbortRetriedRef.current = false;
     setOpen(true);
     onOpenChange?.(true);
     setDests(undefined);

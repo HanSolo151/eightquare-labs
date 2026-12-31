@@ -31,7 +31,7 @@ async function PatternsPageContent({ searchParams }: { searchParams: Promise<{ s
     <div className="space-y-7 pb-12">
       <PageHeader eyebrow="Progress / patterns" title="Patterns in your games" description="Explore recurring positions and board regions that can suggest a useful next thing to practice. These are clues from engine analysis, not a verdict on your play." aside={<div className="text-xs text-mute"><span className="text-ink">{data.meta.gamesEvaluated}</span> / {data.meta.gamesFetched} evaluated · signal confidence <span className="capitalize">{data.meta.confidence}</span></div>} />
 
-      <BlindSpotsExplorer bias={data.bias} heatmap={data.heatmap} />
+      <BlindSpotsExplorer bias={data.bias} heatmap={data.heatmap} ghost={data.ghost} />
 
       <PatternProgress items={patternProgress} />
 

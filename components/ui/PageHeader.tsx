@@ -7,7 +7,7 @@ export default function PageHeader({
   aside,
   className,
 }: {
-  eyebrow: ReactNode;
+  eyebrow?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   aside?: ReactNode;

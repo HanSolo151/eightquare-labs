@@ -5,14 +5,17 @@ import { useState } from "react";
 import Toggle from "@/components/ui/Toggle";
 import Eyebrow from "@/components/ui/Eyebrow";
 import BlindSpotHeatmap from "@/components/dashboard/BlindSpotHeatmap";
+import GhostHeatmap from "@/components/dashboard/GhostHeatmap";
 import { heatmapDrilldownHref, type PatternsHeatmap } from "@/lib/patterns/getPatternsData";
 import type { BiasData, HeatmapTheme } from "@/lib/bias/getBiasData";
+import type { GhostHeatmapDelta } from "@/lib/style/snapshots";
 
-const TABS: { id: HeatmapTheme | "phaseSeverity"; label: string }[] = [
+const TABS: { id: HeatmapTheme | "phaseSeverity" | "ghostDelta"; label: string }[] = [
   { id: "blunderDensity", label: "Critical moments" },
   { id: "timePressure", label: "Time pressure" },
   { id: "accuracy", label: "Accuracy" },
   { id: "phaseSeverity", label: "Phase × severity" },
+  { id: "ghostDelta", label: "Then vs now" },
 ];
 const PHASES = ["opening", "middlegame", "endgame"] as const;
 const SEVERITIES = ["high", "medium", "low"] as const;
@@ -48,15 +51,21 @@ function PhaseSeverity({ heatmap }: { heatmap: PatternsHeatmap }) {
   </section>;
 }
 
-export default function BlindSpotsExplorer({ bias, heatmap }: { bias: BiasData; heatmap: PatternsHeatmap }) {
-  const [activeTab, setActiveTab] = useState<(typeof TABS)[number]["id"]>("blunderDensity");
-  const activeTheme = activeTab === "phaseSeverity" ? null : activeTab;
+export default function BlindSpotsExplorer({ bias, heatmap, ghost }: { bias: BiasData; heatmap: PatternsHeatmap; ghost?: GhostHeatmapDelta | null }) {
+  const tabs = ghost ? TABS : TABS.filter((tab) => tab.id !== "ghostDelta");
+  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>("blunderDensity");
+  const activeTheme = activeTab === "phaseSeverity" || activeTab === "ghostDelta" ? null : activeTab;
 
   return <div className="space-y-5">
-    <Toggle value={activeTab} options={TABS.map((tab) => ({ value: tab.id, label: tab.label }))} onChange={setActiveTab} ariaLabel="Pattern views" />
-    {activeTheme ? <section>
+    <Toggle value={activeTab} options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))} onChange={setActiveTab} ariaLabel="Pattern views" />
+    {activeTab === "ghostDelta" && ghost ? <section>
+      <Eyebrow>How your map changed</Eyebrow>
+      <h2 className="mt-2 text-lg font-medium">Then vs now</h2>
+      <p className="mb-5 mt-1 text-xs leading-5 text-mute">Flagged-move rate per square, earliest snapshot vs latest. Blue squares cooled off; red squares got worse.</p>
+      <GhostHeatmap delta={ghost} />
+    </section> : activeTheme ? <section>
       <Eyebrow>Spatial tendencies</Eyebrow>
-      <h2 className="mt-2 text-lg font-medium">{TABS.find((tab) => tab.id === activeTheme)?.label}</h2>
+      <h2 className="mt-2 text-lg font-medium">{tabs.find((tab) => tab.id === activeTheme)?.label}</h2>
       <p className="mb-5 mt-1 text-xs leading-5 text-mute">Square-level move and flag patterns. Hover or focus a square for its counts and linked games.</p>
       <BlindSpotHeatmap key={activeTheme} data={bias} initialTheme={activeTheme} showThemeControls={false} />
     </section> : <div><PhaseSeverity heatmap={heatmap} /></div>}

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { after } from "next/server";
 import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getDashboardData } from "@/lib/dashboard/getDashboardData";
@@ -9,6 +10,7 @@ import {
   getMostExpensiveMove,
   getSelfCpLossTrend,
 } from "@/lib/dashboard/getSignatureSignals";
+import { getStyleDrift, recordStyleSnapshot } from "@/lib/style/snapshots";
 import { resolveSourceFilter } from "@/lib/dashboard/sourceFilter.server";
 import MostExpensiveMove from "@/components/dashboard/MostExpensiveMove";
 import ComebackIndex from "@/components/dashboard/ComebackIndex";
@@ -29,14 +31,16 @@ async function FormPageContent({ searchParams }: { searchParams: Promise<{ sourc
   const [query, userId] = await Promise.all([searchParams, auth().then((s) => getSessionUserId(s))]);
   if (!userId) return <p className="text-sm text-mute">Sign in to see your form.</p>;
   const source = await resolveSourceFilter(query.source);
+  after(() => recordStyleSnapshot(userId).catch(() => undefined));
 
-  const [data, cpLossTrend, mostExpensiveMove, comebackIndex, blunderHour, ambientPace] = await Promise.all([
+  const [data, cpLossTrend, mostExpensiveMove, comebackIndex, blunderHour, ambientPace, styleDrift] = await Promise.all([
     getDashboardData(userId, source),
     getSelfCpLossTrend(userId, source),
     getMostExpensiveMove(userId, source),
     getComebackIndex(userId, source),
     getBlunderHourStats(userId, source),
     getAmbientPaceAggregate(userId, new Date(), source),
+    source === "all" ? getStyleDrift(userId) : Promise.resolve(null),
   ]);
   if (!data) return <p className="text-sm text-mute">Your account record is not available yet. Try refreshing after signing in.</p>;
 
@@ -81,6 +85,35 @@ async function FormPageContent({ searchParams }: { searchParams: Promise<{ sourc
     {ambientPace && <Card>
       <CardHeader eyebrow="Evaluation runs · this month (UTC)" title="Positions with a few interesting turns" detail="Flagged moves grouped by opening and phase across your evaluated games. Clock data isn't used to guess tilt." />
       <p className="mt-4 text-sm text-ink">Seen in <strong className="font-semibold text-pos">{ambientPace.gameCount} games</strong>, most often in {ambientPace.openingName} during the {ambientPace.phase}.</p>
+    </Card>}
+
+    {styleDrift && <Card>
+      <CardHeader eyebrow="Style drift" title={`How your style vector moved · ${styleDrift.baselineLabel} → ${styleDrift.currentLabel}`} detail={`Mean style features over each snapshot's recent ${styleDrift.gameCount}-game window. Raw units — direction matters more than size.`} />
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-b border-line text-[10px] uppercase tracking-[0.18em] text-mute">
+              <th className="pb-2 pr-4 font-medium">Phase</th>
+              <th className="pb-2 pr-4 font-medium">Dimension</th>
+              <th className="pb-2 pr-4 text-right font-medium">Then</th>
+              <th className="pb-2 pr-4 text-right font-medium">Now</th>
+              <th className="pb-2 text-right font-medium">Δ</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {styleDrift.entries.slice(0, 12).map((entry) => (
+              <tr key={`${entry.phase}-${entry.dimension}`}>
+                <td className="py-2 pr-4 capitalize text-ink/70">{entry.phase}</td>
+                <td className="py-2 pr-4 text-ink">{entry.label}</td>
+                <td className="py-2 pr-4 text-right tabular-nums text-mute">{entry.before.toFixed(2)}</td>
+                <td className="py-2 pr-4 text-right tabular-nums text-ink">{entry.after.toFixed(2)}</td>
+                <td className={`py-2 text-right tabular-nums ${entry.delta > 0 ? "text-info" : entry.delta < 0 ? "text-neg" : "text-mute"}`}>{entry.delta > 0 ? "+" : ""}{entry.delta.toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-[11px] text-mute">Snapshots are taken at most weekly. The board-level version lives under Patterns → Then vs now.</p>
     </Card>}
   </div>;
 }
