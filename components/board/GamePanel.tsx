@@ -9,6 +9,8 @@ import UsernameForm from "./UsernameForm";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Pill from "@/components/ui/Pill";
+import { BrandMark } from "@/components/Brand";
+import ThemeToggle from "@/components/dashboard/ThemeToggle";
 import VerdictCard from "./VerdictCard";
 import { dismissalId, isDismissed, loadDismissed, saveDismissed } from "@/lib/dismissals";
 import { isMaiaWorkerStopped, useMaiaWorker } from "@/lib/maia/useMaiaWorker";
@@ -984,10 +986,16 @@ export default function GamePanel({
 
   if (!data || data.games.length === 0) {
     return (
-      <div>
-        {loadError ? `Could not load games: ${loadError}` : "No games found."}{" "}
-        {loadError && <Button type="button" onClick={() => fetchLive(username)}>Retry</Button>}{" "}
-        <Button type="button" onClick={switchAccount}>Switch account</Button>
+      <div className="bg-math-grid min-h-screen px-4 py-16">
+        <Card variant="default" className="mx-auto max-w-md space-y-4 p-6 text-center">
+          <p className="text-sm font-medium text-ink">
+            {loadError ? `Could not load games: ${loadError}` : "No games found for this account."}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {loadError && <Button type="button" variant="primary" onClick={() => fetchLive(username)}>Retry</Button>}
+            <Button type="button" variant="secondary" onClick={switchAccount}>Switch account</Button>
+          </div>
+        </Card>
       </div>
     );
   }
@@ -996,209 +1004,285 @@ export default function GamePanel({
   const liveChess = chessRef.current;
   const isInteractive = replay && replayStatus === "your-turn";
 
-  const flagClass = (severity: FlaggedMove["severity"]) => {
-    if (severity === "high") return "border-l-2 border-gold/80 bg-gold/15 text-gold-ink";
-    if (severity === "medium") return "border-l-2 border-gold/50 bg-gold/10 text-gold-ink/80";
-    return "border-l-2 border-gold/30 bg-gold/5 text-ink/70";
+  const flagBadgeClass = (severity: FlaggedMove["severity"]) => {
+    if (severity === "high") return "bg-flag-wash text-flag border border-flag/30";
+    if (severity === "medium") return "bg-warn-wash text-warn border border-warn/30";
+    return "bg-steel-wash text-steel border border-steel/30";
   };
 
+  const movePairs: Array<{ moveNumber: number; whiteIdx: number; whiteSan: string; blackIdx?: number; blackSan?: string }> = [];
+  if (game) {
+    for (let i = 0; i < game.moves.length; i += 2) {
+      movePairs.push({
+        moveNumber: i / 2 + 1,
+        whiteIdx: i,
+        whiteSan: game.moves[i]!,
+        blackIdx: i + 1 < game.moves.length ? i + 1 : undefined,
+        blackSan: i + 1 < game.moves.length ? game.moves[i + 1] : undefined,
+      });
+    }
+  }
+
   return (
-    <div className="flex min-w-0 flex-col gap-6 xl:flex-row">
-      <div className="flex min-w-0 flex-1 flex-col gap-6 2xl:flex-row">
-         <div className="w-full max-w-[480px] shrink-0">
-         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mute">
-          {dataFetchedAt && (
-            <span>
-              {username} · last updated{" "}
-              {Math.max(0, Math.round((Date.now() - dataFetchedAt) / 60000))}m ago
-              {dataFetchedAt && isStale({ ...data, fetchedAt: dataFetchedAt })
-                ? " (stale)"
-                : ""}{" "}
-              — <Button type="button" onClick={refreshData} disabled={refreshing}>
-                {refreshing ? "Refreshing…" : "Refresh"}
-              </Button>{" "}
-              <Button type="button" onClick={switchAccount}>Switch account</Button>
-            </span>
-          )}
-          {loadError && <span className="text-neg">Refresh failed: {loadError}</span>}
-          {flagAnalysisStatus && <span>{flagAnalysisStatus}</span>}
-          {flagAnalysisError && (
-            <span className="text-neg">
-              Flag analysis failed: {flagAnalysisError}
-            </span>
-          )}
-          {attemptCount > 0 && (
-            <span>
-              You have {attemptCount} past attempt{attemptCount === 1 ? "" : "s"} logged.
-            </span>
-          )}
-        </div>
+    <div className="bg-math-grid min-h-screen text-ink">
+      <div className="mx-auto max-w-[88rem] px-4 py-4 sm:px-6 sm:py-6">
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+          <div className="flex items-center gap-4">
+            <BrandMark className="h-8 w-[166px]" />
+            <div className="hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-sheet px-2.5 py-1 font-medium text-ink">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-baize" />
+                {username}
+              </span>
+              {dataFetchedAt && (
+                <span>
+                  Updated {Math.max(0, Math.round((Date.now() - dataFetchedAt) / 60000))}m ago
+                  {isStale({ ...data, fetchedAt: dataFetchedAt }) ? " (stale)" : ""}
+                </span>
+              )}
+              {attemptCount > 0 && (
+                <span>· {attemptCount} attempt{attemptCount === 1 ? "" : "s"}</span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={refreshData} disabled={refreshing}>
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={switchAccount}>Switch account</Button>
+            <ThemeToggle />
+          </div>
+        </header>
+
         {!authenticatedUserId && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-pos/20 bg-pos/[0.06] px-3 py-2 text-xs text-ink/70">
-            <span>Guest preview — analysis stays in this browser only.</span>
-            <Button type="button" variant="primary" onClick={() => router.push("/login")}>
-              Sign in to save your games and progress →
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-baize/25 bg-baize-felt px-4 py-3 text-xs text-ink-2">
+            <span><strong className="font-semibold text-ink">Guest preview</strong> — analysis stays in this browser only.</span>
+            <Button type="button" variant="primary" size="sm" onClick={() => router.push("/login")}>
+              Sign in to save your games →
             </Button>
           </div>
         )}
-        <select
-          value={gameIdx}
-          onChange={(e) => {
-            setGameIdx(Number(e.target.value));
-            setPly(0);
-            exitReplay();
-          }}
-          disabled={replay}
-        >
-          {data.games.map((g, i) => (
-            <option key={g.id} value={i}>
-              {data.evaluatedGameIds.includes(g.id) ? "✓ " : ""}
-              {g.openingName} — vs {g.opponentUsername} ({g.result})
-            </option>
-          ))}
-        </select>
 
-        {replay && liveChess ? (
-          <>
-            {activeFlag && <Card className="mb-3 p-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-sm font-medium text-ink">Why this position</h2>
-                <span className="text-xs text-mute">Move {activeFlag.moveNumber} · {activeFlag.san} · {activeFlag.severity} severity</span>
-              </div>
-              <p className="mt-2 text-sm leading-5 text-ink/70">{activeFlag.explanation}</p>
-              <p className="mt-2 text-xs text-mute">{activeFlag.cpLoss === null ? "Forced-mate evaluation" : `Eval loss: ${(activeFlag.cpLoss / 100).toFixed(1)} pawns`}{activeFlag.evalConfidence === "degraded" || activeFlag.evalConfidence === "degraded_mate_only" ? " · lower-depth estimate; review with caution" : ""}{activeFlag.timeSpentSec > 0 ? ` · played in ${activeFlag.timeSpentSec.toFixed(1)}s` : ""}</p>
-            </Card>}
-            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-mute" aria-live="polite">
-              {turnMode === null ? <span className="text-mute">Choosing Maia’s move…</span> : (
-                <Pill>
-                  {turnMode === "mimic" && game?.opponentUsername
-                    ? `Opening-tree mimic · ${game.opponentUsername}`
-                    : "Base Maia"}
-                </Pill>
-              )}
-            </div>
-            <ChessgroundBoard
-              fen={replayFen ?? liveChess.fen()}
-              orientation={userColor}
-              interactive={isInteractive}
-              turnColor={liveChess.turn() === "w" ? "white" : "black"}
-             
-              dests={isInteractive ? legalDests(liveChess) : undefined}
-              lastMove={lastMove}
-              onUserMove={handleUserMove}
-            />
-            <Card variant="muted" className="mt-3 flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm text-ink/70">
-              <div className="flex items-center gap-2">
-                <span className={`h-2 w-2 rounded-full ${replayStatus === "your-turn" ? "animate-pulse bg-gold" : "bg-faint"}`} />
-                {replayStatus === "your-turn" && "Your move"}
-                {replayStatus === "maia-thinking" && "Maia is thinking…"}
-                {replayStatus === "maia-error" && (
-                  <>
-                  Maia couldn&apos;t produce a move.{" "}
-                    <Button type="button" onClick={retryMaiaTurn}>Retry Maia&apos;s move</Button>
-                  </>
-                )}
-                {replayStatus === "game-over" && "Game over"}
-              </div>
-
-              {replayStatus !== "game-over" && (
-                 <Button type="button" variant="ghost" size="sm" className="text-xs text-mute" onClick={exitReplay}>Exit replay</Button>
-             )}
-
-            </Card>
-
-            {/* Reserved for Phase 3: pivot-move context (activeFlag.pivotMove),
-                shown while replay is in progress, not just at game-over. Null
-                until Phase 3's attribution logic exists — render nothing until then. */}
-            {activeFlag?.pivotMove && (
-              <div className="mt-1 text-xs text-mute">
-                Pivot: {activeFlag.pivotMove.san} (ply {activeFlag.pivotMove.ply})
-              </div>
-            )}
-
-            {replayStatus === "game-over" && activeFlag && (
-              <AttemptSummary
-                flag={activeFlag}
-                replaySan={replayFirstMoveSan}
-                replayTimeSec={replayFirstMoveTimeSec}
-                outcome={replayResult ?? "Game over"}
-                onRetry={retryReplay}
-                onExit={exitReplay}
-              />
-            )}
-          
-
-          </>
-        ) : (
-          fen && game && <>
-            <div className="mt-3 w-full max-w-[480px]">
-              <PositionSpar
-                fen={fen}
-                humanColor={game.playerColor}
-                maiaRating={game.opponentRating}
-                humanRating={game.playerRating}
-                opponentUsername={game.opponentUsername}
-                opponentFeatures={sameUser(opponentFeatures?.username, game.opponentUsername) ? opponentFeatures : null}
-                effectiveRatingFires={effectiveRatingFiresByOpponent[game.opponentUsername.trim().toLowerCase()] ?? false}
-                openingTree={sameUser(opponentOpeningTree?.username, game.opponentUsername) ? opponentOpeningTree : null}
-                prewarmMimic={false}
-                inferOverride={infer}
-                boardClassName="w-full overflow-hidden rounded-lg border border-line bg-card p-1"
-              />
-            </div>
-          </>
-        )}
-      </div>
-
-      <div className="max-h-[480px] min-w-0 flex-1 overflow-y-auto">
-        {data.warnings.length > 0 && (
-          <div className="mb-2 text-gold-ink/80">
-            {data.warnings.map((w) => (
-              <div key={w}>{w}</div>
-            ))}
+        {(loadError || flagAnalysisStatus || flagAnalysisError) && (
+          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-line bg-sheet/80 px-3.5 py-2 text-xs">
+            {loadError && <span className="font-medium text-flag">Refresh failed: {loadError}</span>}
+            {flagAnalysisStatus && <span className="text-ink-2">{flagAnalysisStatus}</span>}
+            {flagAnalysisError && <span className="font-medium text-flag">Flag analysis failed: {flagAnalysisError}</span>}
           </div>
         )}
-        <ol>
-          {game?.moves.map((san, i) => {
-            const moveNumber = Math.floor(i / 2) + 1;
-            const flag = flagsForGame.find((f) => f.ply === i);
-            return (
-              <li key={i} className="list-none">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => { setPly(i + 1); exitReplay(); }}
-                  aria-label={`Review move ${moveNumber}${i % 2 === 0 ? ". White" : "... Black"} ${san}`}
-                  className={`w-full justify-start border-l-2 text-left font-mono text-sm ${flag ? flagClass(flag.severity) : "border-transparent text-mute"}`}
-                >
-                  {i % 2 === 0 ? `${moveNumber}. ` : ""}{san}
-                  {flag && <span className="ml-2 text-xs text-mute">· {flag.severity}</span>}
-                </Button>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-      </div>
 
-      <div className="max-h-[480px] w-full shrink-0 overflow-y-auto xl:w-[320px]">
-        <h3 className="mb-3 text-base font-medium text-ink">Flagged moves ({visibleFlags.length})</h3>
-        {visibleFlags.length === 0 && <div className="text-sm text-mute">Nothing needs a closer look in this game. You can still replay any move and explore another line.</div>}
-        {visibleFlags.map((flag) => (
-          <VerdictCard 
-            key={dismissalId(flag.gameId, flag.ply, flag.flagType)}
-            flag={flag}
-            opponentLabel={opponentLabelFor(flag)}
-            opponentUsername={data.games.find((g) => g.id === flag.gameId)?.opponentUsername}
-            authenticatedUserId={authenticatedUserId}
-            onJump={() => jumpToFlag(flag)}
-            onDismiss={() => dismissFlag(flag)}
-            onReplay={() => replayFromFlag(flag)}
-            pivotMove={flag.pivotMove ?? pivotByKey[pivotKey(flag)] ?? null}
-            pivotLoading={pivotStatusByKey[pivotKey(flag)] === "loading"}
-            onLoadPivot={() => loadPivotForListFlag(flag)}
-          />
-        ))}
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,492px)_minmax(240px,1fr)_minmax(300px,360px)]">
+          <section aria-label="Chessboard" className="min-w-0">
+            <div className="mb-3">
+              <label htmlFor="guest-game-select" className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-3">
+                Game ({data.games.length})
+              </label>
+              <select
+                id="guest-game-select"
+                className="field !min-h-10 !text-sm"
+                value={gameIdx}
+                onChange={(e) => {
+                  setGameIdx(Number(e.target.value));
+                  setPly(0);
+                  exitReplay();
+                }}
+                disabled={replay}
+              >
+                {data.games.map((g, i) => (
+                  <option key={g.id} value={i}>
+                    {data.evaluatedGameIds.includes(g.id) ? "✓ " : ""}
+                    {g.openingName} — vs {g.opponentUsername} ({g.result})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {replay && liveChess ? (
+              <>
+                {activeFlag && <Card variant="default" className="mb-3 border-l-[3px] border-l-flag p-3.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-ink">Why this position</h2>
+                    <span className="notation text-xs text-ink-3">Move {activeFlag.moveNumber} · {activeFlag.san} · {activeFlag.severity}</span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-5 text-ink-2">{activeFlag.explanation}</p>
+                  <p className="mt-1.5 text-[11px] text-ink-3">
+                    {activeFlag.cpLoss === null ? "Forced-mate evaluation" : `Eval loss: ${(activeFlag.cpLoss / 100).toFixed(1)} pawns`}
+                    {activeFlag.evalConfidence === "degraded" || activeFlag.evalConfidence === "degraded_mate_only" ? " · lower-depth estimate" : ""}
+                    {activeFlag.timeSpentSec > 0 ? ` · played in ${activeFlag.timeSpentSec.toFixed(1)}s` : ""}
+                  </p>
+                </Card>}
+
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-ink-3" aria-live="polite">
+                  {turnMode === null ? <span>Choosing Maia&apos;s move…</span> : (
+                    <Pill variant={turnMode === "mimic" ? "accentSecondary" : "info"}>
+                      {turnMode === "mimic" && game?.opponentUsername
+                        ? `Opening-tree mimic · ${game.opponentUsername}`
+                        : "Base Maia"}
+                    </Pill>
+                  )}
+                </div>
+
+                <div className="board-frame overflow-hidden rounded-lg p-1.5">
+                  <ChessgroundBoard
+                    fen={replayFen ?? liveChess.fen()}
+                    orientation={userColor}
+                    interactive={isInteractive}
+                    turnColor={liveChess.turn() === "w" ? "white" : "black"}
+                    dests={isInteractive ? legalDests(liveChess) : undefined}
+                    lastMove={lastMove}
+                    onUserMove={handleUserMove}
+                  />
+                </div>
+
+                <Card variant="well" className="mt-3 flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-sm text-ink-2">
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${replayStatus === "your-turn" ? "animate-pulse bg-baize" : "bg-ink-3/50"}`} />
+                    {replayStatus === "your-turn" && "Your move"}
+                    {replayStatus === "maia-thinking" && "Maia is thinking…"}
+                    {replayStatus === "maia-error" && (
+                      <>
+                        Maia couldn&apos;t produce a move.{" "}
+                        <Button type="button" size="sm" onClick={retryMaiaTurn}>Retry</Button>
+                      </>
+                    )}
+                    {replayStatus === "game-over" && "Game over"}
+                  </div>
+                  {replayStatus !== "game-over" && (
+                    <Button type="button" variant="ghost" size="sm" className="text-xs text-ink-3" onClick={exitReplay}>Exit replay</Button>
+                  )}
+                </Card>
+
+                {activeFlag?.pivotMove && (
+                  <p className="mt-2 text-xs text-ink-3">
+                    Pivot: <span className="notation font-semibold text-ink">{activeFlag.pivotMove.san}</span> (ply {activeFlag.pivotMove.ply})
+                  </p>
+                )}
+
+                {replayStatus === "game-over" && activeFlag && (
+                  <div className="mt-3">
+                    <AttemptSummary
+                      flag={activeFlag}
+                      replaySan={replayFirstMoveSan}
+                      replayTimeSec={replayFirstMoveTimeSec}
+                      outcome={replayResult ?? "Game over"}
+                      onRetry={retryReplay}
+                      onExit={exitReplay}
+                    />
+                  </div>
+                )}
+              </>
+            ) : (
+              fen && game && (
+                <div className="board-frame overflow-hidden rounded-lg p-1.5">
+                  <PositionSpar
+                    fen={fen}
+                    humanColor={game.playerColor}
+                    maiaRating={game.opponentRating}
+                    humanRating={game.playerRating}
+                    opponentUsername={game.opponentUsername}
+                    opponentFeatures={sameUser(opponentFeatures?.username, game.opponentUsername) ? opponentFeatures : null}
+                    effectiveRatingFires={effectiveRatingFiresByOpponent[game.opponentUsername.trim().toLowerCase()] ?? false}
+                    openingTree={sameUser(opponentOpeningTree?.username, game.opponentUsername) ? opponentOpeningTree : null}
+                    prewarmMimic={false}
+                    inferOverride={infer}
+                    boardClassName="w-full overflow-hidden rounded-sm bg-sheet"
+                  />
+                </div>
+              )
+            )}
+          </section>
+
+          <Card as="section" aria-label="Move list" variant="default" className="flex max-h-[540px] flex-col overflow-hidden p-0">
+            <div className="flex items-center justify-between border-b border-line bg-well/55 px-4 py-2.5">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Scoresheet</h2>
+              <span className="notation text-xs text-ink-3">{Math.ceil((game?.moves.length ?? 0) / 2)} moves</span>
+            </div>
+            {data.warnings.length > 0 && (
+              <div className="border-b border-warn/25 bg-warn-wash/60 px-3 py-2 text-xs text-warn">
+                {data.warnings.map((w) => (
+                  <div key={w}>{w}</div>
+                ))}
+              </div>
+            )}
+            <div className="flex-1 overflow-y-auto p-1.5">
+              {movePairs.map((pair) => {
+                const whiteFlag = flagsForGame.find((f) => f.ply === pair.whiteIdx);
+                const blackFlag = pair.blackIdx !== undefined ? flagsForGame.find((f) => f.ply === pair.blackIdx) : undefined;
+                const whiteActive = !replay && ply === pair.whiteIdx + 1;
+                const blackActive = !replay && pair.blackIdx !== undefined && ply === pair.blackIdx + 1;
+                return (
+                  <div key={pair.moveNumber} className="grid grid-cols-[2.25rem_1fr_1fr] items-center gap-1 py-0.5 text-sm">
+                    <span className="notation px-1.5 text-right text-xs text-ink-3">{pair.moveNumber}.</span>
+                    <button
+                      type="button"
+                      onClick={() => { setPly(pair.whiteIdx + 1); exitReplay(); }}
+                      aria-label={`Review move ${pair.moveNumber}. White ${pair.whiteSan}`}
+                      className={`flex items-center justify-between rounded-md px-2 py-1 text-left transition-colors ${
+                        whiteActive
+                          ? "bg-baize-wash font-semibold text-baize"
+                          : whiteFlag
+                            ? flagBadgeClass(whiteFlag.severity)
+                            : "text-ink hover:bg-well/80"
+                      }`}
+                    >
+                      <span className="notation">{pair.whiteSan}</span>
+                      {whiteFlag && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />}
+                    </button>
+                    {pair.blackSan && pair.blackIdx !== undefined ? (
+                      <button
+                        type="button"
+                        onClick={() => { setPly(pair.blackIdx! + 1); exitReplay(); }}
+                        aria-label={`Review move ${pair.moveNumber}... Black ${pair.blackSan}`}
+                        className={`flex items-center justify-between rounded-md px-2 py-1 text-left transition-colors ${
+                          blackActive
+                            ? "bg-baize-wash font-semibold text-baize"
+                            : blackFlag
+                              ? flagBadgeClass(blackFlag.severity)
+                              : "text-ink hover:bg-well/80"
+                        }`}
+                      >
+                        <span className="notation">{pair.blackSan}</span>
+                        {blackFlag && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />}
+                      </button>
+                    ) : <span />}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+
+          <section aria-label="Flagged moves" className="min-w-0">
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold tracking-tight text-ink">Flagged moves</h2>
+              <span className="notation rounded-full border border-line bg-sheet px-2 py-0.5 text-xs text-ink-2">{visibleFlags.length}</span>
+            </div>
+            <div className="max-h-[540px] overflow-y-auto pr-1">
+              {visibleFlags.length === 0 ? (
+                <Card variant="dashed" className="p-6 text-center text-sm text-ink-3">
+                  Nothing needs a closer look in this game. You can still replay any move and explore another line.
+                </Card>
+              ) : (
+                visibleFlags.map((flag) => (
+                  <VerdictCard
+                    key={dismissalId(flag.gameId, flag.ply, flag.flagType)}
+                    flag={flag}
+                    opponentLabel={opponentLabelFor(flag)}
+                    opponentUsername={data.games.find((g) => g.id === flag.gameId)?.opponentUsername}
+                    authenticatedUserId={authenticatedUserId}
+                    onJump={() => jumpToFlag(flag)}
+                    onDismiss={() => dismissFlag(flag)}
+                    onReplay={() => replayFromFlag(flag)}
+                    pivotMove={flag.pivotMove ?? pivotByKey[pivotKey(flag)] ?? null}
+                    pivotLoading={pivotStatusByKey[pivotKey(flag)] === "loading"}
+                    onLoadPivot={() => loadPivotForListFlag(flag)}
+                  />
+                ))
+              )}
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );

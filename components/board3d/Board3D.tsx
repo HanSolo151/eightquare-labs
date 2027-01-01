@@ -9,12 +9,12 @@ import type { BoardEngine, BoardState } from "./engine";
  * The 3D board. The flat board stays in place until the first 3D frame is
  * ready, and for good when WebGL is missing, so a position is always visible.
  */
-export default function Board3D({ fen, orientation, lastMove, flag, toppled, label, onReady }: BoardState & { label: string; onReady?: () => void }) {
+export default function Board3D({ fen, orientation, lastMove, flag, toppled, moveMs, label, onReady }: BoardState & { label: string; onReady?: () => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<BoardEngine | null>(null);
   const [ready, setReady] = useState(false);
-  const stateRef = useRef<BoardState>({ fen, orientation, lastMove, flag, toppled });
+  const stateRef = useRef<BoardState>({ fen, orientation, lastMove, flag, toppled, moveMs });
   const onReadyRef = useRef(onReady);
   const moveKey = lastMove?.join("");
 
@@ -42,10 +42,10 @@ export default function Board3D({ fen, orientation, lastMove, flag, toppled, lab
   useEffect(() => {
     const from = moveKey?.slice(0, 2);
     const to = moveKey?.slice(2, 4);
-    const next: BoardState = { fen, orientation, flag, toppled, lastMove: from && to ? [from, to] : undefined };
+    const next: BoardState = { fen, orientation, flag, toppled, moveMs, lastMove: from && to ? [from, to] : undefined };
     stateRef.current = next;
     engineRef.current?.setState(next);
-  }, [fen, orientation, moveKey, flag, toppled]);
+  }, [fen, orientation, moveKey, flag, toppled, moveMs]);
 
   return <div ref={hostRef} className="relative aspect-square w-full">
     {!ready && <div className="absolute inset-0 overflow-hidden rounded-lg"><ChessgroundBoard fen={fen} orientation={orientation} lastMove={lastMove as [Key, Key] | undefined} /></div>}

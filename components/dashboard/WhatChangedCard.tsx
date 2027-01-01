@@ -10,10 +10,10 @@ import TextLink from "@/components/ui/TextLink";
 export default function WhatChangedCard({ data }: { data: WhatChanged | null }) {
   if (!data) return null;
   return (
-    <Card className="border-pos/25 bg-pos/[0.04] p-5">
-      <Eyebrow tone="positive">What changed</Eyebrow>
+    <Card variant="default" className="border-l-[3px] border-l-steel p-5">
+      <Eyebrow tone="info">What changed</Eyebrow>
       <p className="mt-2 text-sm leading-6 text-ink">
-        No {data.label} in your last {data.windowGames} games — down from {data.priorCount} across the {data.windowGames} before that.
+        No {data.label} in your last {data.windowGames} games — down from <strong className="notation font-semibold">{data.priorCount}</strong> across the {data.windowGames} before that.
       </p>
       <TextLink href="/dashboard/signature/trends" className="mt-3 inline-flex">
         See how your form is trending →

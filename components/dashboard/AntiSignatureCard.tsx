@@ -18,14 +18,14 @@ export default function AntiSignatureCard({ data }: { data: AntiSignature | null
   if (!data?.topPhase || data.overallAccuracyPct === null) return null;
   const lift = Math.round((data.topPhase.accuracyPct - data.overallAccuracyPct) * 10) / 10;
   return (
-    <Card className="border-pos/25 bg-pos/[0.04] p-5">
+    <Card variant="default" className="border-l-[3px] border-l-baize p-5">
       <Eyebrow tone="positive">Your anti-signature</Eyebrow>
       <p className="mt-2 text-sm leading-6 text-ink">
-        You find the engine&apos;s first choice <strong className="font-semibold">{data.topPhase.accuracyPct}%</strong> of the time in{" "}
+        You find the engine&apos;s first choice <strong className="notation font-semibold">{data.topPhase.accuracyPct}%</strong> of the time in{" "}
         {PHASE_LABELS[data.topPhase.phase] ?? data.topPhase.phase} —{" "}
-        <strong className="font-semibold">{lift} points</strong> above your {data.overallAccuracyPct}% overall average.
+        <strong className="notation font-semibold text-baize">+{lift} pts</strong> above your {data.overallAccuracyPct}% overall average.
       </p>
-      <p className="mt-2 text-[11px] leading-5 text-mute">
+      <p className="mt-2 text-[11px] leading-5 text-ink-3">
         Across {data.gameCount} evaluated games · {data.topPhase.comparablePlies} comparable {data.topPhase.phase} moves.
       </p>
       <TextLink href="/dashboard/games?view=all" className="mt-3 inline-flex">

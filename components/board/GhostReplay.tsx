@@ -548,7 +548,7 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
             {line.decisive && <Pill variant="primary">Decisive evaluation in line</Pill>}
           </span>
           <span className="mt-1 block text-xs leading-5 text-mute">{line.description}</span>
-          <span className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label={`${line.moves.length}-ply continuation timeline`}>
+          <span className="scroll-x mt-3 flex gap-2 pb-1" aria-label={`${line.moves.length}-ply continuation timeline`}>
             {line.moves.map((move, index) => <span key={`${index}-${move.uci}`} className={`min-w-14 rounded-lg border px-2 py-1.5 text-center font-mono text-xs text-ink ${line.decisiveAtPly === index + 1 ? "border-gold/60 bg-gold/10" : "border-line bg-card"}`} style={{ opacity: index < 2 ? 1 : index < 4 ? 0.8 : 0.5 }}>
               <span className="block text-[9px] text-mute">{continuationPlyLabel(visibleProgression.startingFen, index, moment.playerColor)}</span>{move.san}
               {line.decisiveAtPly === index + 1 && <span className="mt-1 block text-[8px] uppercase tracking-wide text-gold-ink">Decisive</span>}

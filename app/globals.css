@@ -12,7 +12,8 @@
 
 /* Everything is sized in rem, so big desktop displays scale the whole app up
    instead of leaving it small in the middle. Browser text size still applies. */
-html { font-size: clamp(100%, 0.5rem + 0.47vw, 175%); -webkit-text-size-adjust: 100%; }
+html { font-size: clamp(100%, 0.5rem + 0.47vw, 175%); -webkit-text-size-adjust: 100%; overflow-x: clip; }
+body { overflow-x: clip; }
 
 :root {
   color-scheme: light;
@@ -21,7 +22,7 @@ html { font-size: clamp(100%, 0.5rem + 0.47vw, 175%); -webkit-text-size-adjust: 
   --well: #dfe3e0;
   --ink: #151a17;
   --ink-2: #434b46;
-  --ink-3: #5d6661;
+  --ink-3: #525b55;
   --line: rgb(21 26 23 / 0.13);
   --line-strong: rgb(21 26 23 / 0.42);
   --baize: #1d5c45;
@@ -38,9 +39,14 @@ html { font-size: clamp(100%, 0.5rem + 0.47vw, 175%); -webkit-text-size-adjust: 
   --plum-wash: #eee0f1;
   --scrim: rgb(21 26 23 / 0.55);
   --lift: 0 1px 2px rgb(21 26 23 / 0.08), 0 16px 48px rgb(21 26 23 / 0.2);
+  --card-lift: 0 1px 2px rgb(21 26 23 / 0.05), 0 12px 32px -20px rgb(21 26 23 / 0.28);
   --board-light: #edeedd;
   --board-dark: #6c967d;
   --board-last: rgb(231 190 58 / 0.5);
+  --heat-base-light: #eef0ea;
+  --heat-base-dark: #dce2dc;
+  --heat-tint: 194 45 27;
+  --heat-cool: 37 96 143;
 }
 
 :root[data-theme="dark"] {
@@ -50,7 +56,7 @@ html { font-size: clamp(100%, 0.5rem + 0.47vw, 175%); -webkit-text-size-adjust: 
   --well: #0d100f;
   --ink: #edf1ee;
   --ink-2: #b9c2bc;
-  --ink-3: #919c95;
+  --ink-3: #9aa39c;
   --line: rgb(237 241 238 / 0.12);
   --line-strong: rgb(237 241 238 / 0.4);
   --baize: #7cc4a1;
@@ -67,8 +73,13 @@ html { font-size: clamp(100%, 0.5rem + 0.47vw, 175%); -webkit-text-size-adjust: 
   --plum-wash: #39243f;
   --scrim: rgb(4 6 5 / 0.74);
   --lift: 0 0 0 1px rgb(237 241 238 / 0.1), 0 20px 60px rgb(0 0 0 / 0.5);
+  --card-lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -20px rgb(0 0 0 / 0.7);
   --board-light: #d3d8c6;
   --board-dark: #567f68;
+  --heat-base-light: #232a26;
+  --heat-base-dark: #191f1c;
+  --heat-tint: 255 110 89;
+  --heat-cool: 112 170 218;
 }
 
 @theme inline {
@@ -111,6 +122,7 @@ html { font-size: clamp(100%, 0.5rem + 0.47vw, 175%); -webkit-text-size-adjust: 
   --font-display: var(--font-archivo), "Helvetica Neue", Helvetica, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
   --shadow-lift: var(--lift);
+  --shadow-card: var(--card-lift);
   --font-sans: var(--font-archivo), "Helvetica Neue", Helvetica, sans-serif;
   --text-2xs: 0.75rem;
   --text-2xs--line-height: 1.125rem;
@@ -164,6 +176,12 @@ input[type="checkbox"] { accent-color: var(--baize); width: 1rem; height: 1rem; 
 .cg-wrap cg-board square.oc.move-dest { background: radial-gradient(circle, transparent 60%, rgb(21 26 23 / 0.3) 61%); }
 .cg-wrap cg-board square.move-dest:hover { background: rgb(29 92 69 / 0.45); }
 .cg-wrap cg-board square.check { background: radial-gradient(circle, #d2311f 0%, rgb(210 49 31 / 0.6) 45%, transparent 85%); }
+
+/* Intentional inner scrollers (tab rails, wide tables) keep scrolling but
+   never show a scrollbar — lateral movement should feel like panning, not a
+   broken layout. */
+.scroll-x { overflow-x: auto; scrollbar-width: none; }
+.scroll-x::-webkit-scrollbar { display: none; }
 
 /* Range input laid over a game strip: the strip is the track. */
 .scrub { appearance: none; background: transparent; cursor: ew-resize; touch-action: pan-y; }
@@ -251,12 +269,28 @@ input[type="checkbox"] { accent-color: var(--baize); width: 1rem; height: 1rem; 
 
 /* --- Legacy dashboard helpers (original layout) ------------------------- */
 
-/* Dashboard ground — flat paper with a faint baize top glow. */
+/* Dashboard ground — quiet tournament-room paper with a soft baize top wash
+   and faint chess-board corner aura. Keeps cards legible without graph-paper noise. */
 .bg-math-grid {
   background-color: var(--paper);
   background-image:
-    radial-gradient(1100px 520px at 50% -14%, color-mix(in srgb, var(--baize) 7%, transparent), transparent 70%),
-    radial-gradient(900px 500px at 85% 110%, color-mix(in srgb, var(--ink) 4%, transparent), transparent 70%);
+    radial-gradient(960px 420px at 18% -10%, color-mix(in srgb, var(--baize) 9%, transparent), transparent 68%),
+    radial-gradient(760px 420px at 92% 0%, color-mix(in srgb, var(--steel) 5%, transparent), transparent 65%),
+    linear-gradient(180deg, color-mix(in srgb, var(--sheet) 35%, transparent), transparent 18rem);
+}
+
+/* Faint tactile grain/squares for framed hero surfaces (boards, spotlights). */
+.bg-baize-felt {
+  background-color: color-mix(in srgb, var(--baize-wash) 42%, var(--sheet));
+  background-image:
+    radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--baize) 10%, transparent), transparent 55%);
+}
+
+/* Subtle recessed board frame echoing a folded tournament vinyl mat. */
+.board-frame {
+  border: 1px solid var(--line-strong);
+  background: var(--well);
+  box-shadow: 0 2px 6px rgb(21 26 23 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.14);
 }
 
 /* Faint 8x8 checkerboard wash — chess motif for hero surfaces. */

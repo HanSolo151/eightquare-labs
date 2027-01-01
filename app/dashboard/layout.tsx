@@ -17,7 +17,7 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
     <div className="bg-math-grid relative min-h-screen font-sans text-ink md:flex">
       <Suspense fallback={null}><LeftRail /></Suspense>
       <div className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 pb-24 sm:px-6 sm:py-8 md:pb-8 xl:max-w-[90rem] 2xl:max-w-[104rem]">
+        <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-5 pb-24 sm:px-6 sm:py-6 md:pb-8 xl:max-w-[88rem]">
           <Suspense fallback={<DashboardLoading />}>
             <AuthenticatedDashboard>{children}</AuthenticatedDashboard>
           </Suspense>
@@ -52,13 +52,22 @@ async function AuthenticatedDashboard({ children }: { children: ReactNode }) {
   return (
     <>
       <header>
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line pb-3 text-xs">
-          <Link href="/dashboard/home" aria-label="EightSquare home" className="flex shrink-0 items-center font-semibold tracking-wide text-ink hover:text-ink">
-            <BrandMark className="h-10 w-[205px]" />
-          </Link>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line pb-3 text-xs">
           <div className="flex min-w-0 items-center gap-3">
+            <Link href="/dashboard/home" aria-label="EightSquare home" className="flex shrink-0 items-center md:hidden">
+              <BrandMark className="h-8 w-[166px]" />
+            </Link>
             <DashboardControls accounts={chessAccounts} />
-            <p className="truncate text-mute">{session.user.name}</p>
+          </div>
+          <div className="flex min-w-0 items-center gap-2.5">
+            {session.user.name && (
+              <span className="inline-flex min-w-0 items-center gap-2 rounded-full border border-line bg-sheet/80 py-1 pl-1.5 pr-3 text-xs font-medium text-ink">
+                <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-baize text-[10px] font-bold uppercase text-on-baize">
+                  {session.user.name.slice(0, 1)}
+                </span>
+                <span className="truncate">{session.user.name}</span>
+              </span>
+            )}
             <ThemeToggle />
           </div>
         </div>

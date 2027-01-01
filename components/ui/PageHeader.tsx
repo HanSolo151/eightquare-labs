@@ -13,11 +13,11 @@ export default function PageHeader({
   aside?: ReactNode;
   className?: string;
 }) {
-  return <header className={["grid gap-4 border-b border-line pb-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end", className].filter(Boolean).join(" ")}>
+  return <header className={["grid gap-4 border-b border-line pb-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end", className].filter(Boolean).join(" ")}>
     <div className="min-w-0">
-      {eyebrow && <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-mute">{eyebrow}</p>}
-      <h1 className="mt-2 font-display text-4xl font-medium tracking-tight text-ink sm:text-[2.75rem] sm:leading-[1.05]">{title}</h1>
-      {description && <div className="mt-2 max-w-xl text-sm leading-6 text-mute">{description}</div>}
+      {eyebrow && <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-baize"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-baize" />{eyebrow}</p>}
+      <h1 className="title mt-1.5 text-ink">{title}</h1>
+      {description && <div className="mt-2 max-w-2xl text-sm leading-6 text-ink-2">{description}</div>}
     </div>
     {aside && <div className="sm:justify-self-end">{aside}</div>}
   </header>;

@@ -1,14 +1,10 @@
 /**
- * Dashboard token decisions (2026-12, instrument pass):
- * - primary / amber: primary actions and the active navigation state.
- * - positive / emerald: wins, improvements, and successful actions.
- * - negative / rose: losses, blunders, and warnings.
- * - info / sky: neutral information and supporting highlights.
- * - accentSecondary / violet: opponent-matched and mimic badges only.
- * All semantic surfaces use border-300/25, bg-300/10, text-100, hover bg-300/15.
- * Cinematic pass: pill controls, rounded glass cards, rounded-full pills.
- * Primary actions render as white pills; amber stays the accent color.
- * Control sizes are sm (px-3 py-1.5 text-xs) and md (px-4 py-2.5 text-sm).
+ * Dashboard token decisions (tournament-table system):
+ * - primary / baize: primary actions, active navigation, and focus states.
+ * - positive / baize: wins, improvements, and successful actions.
+ * - negative / flag: losses, blunders, high severity, and warnings.
+ * - info / steel: neutral information and Stockfish context.
+ * - accentSecondary / plum: opponent-matched and Maia mimic badges only.
  */
 
 export const semanticColors = {
@@ -45,8 +41,8 @@ export const semanticColors = {
 } as const;
 
 export const radiusScale = {
-  control: "rounded-full",
-  card: "rounded-2xl",
+  control: "rounded-lg",
+  card: "rounded-xl",
   pill: "rounded-full",
   circularIcon: "rounded-full",
 } as const;

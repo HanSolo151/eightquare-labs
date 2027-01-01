@@ -13,6 +13,8 @@ export interface BoardState {
   flag?: string | null;
   /** Lay the losing king down. */
   toppled?: Side | null;
+  /** Piece glide duration in ms — slower reads as a long think. */
+  moveMs?: number;
 }
 
 interface Piece { mesh: THREE.Mesh; code: string; square: string; tween: Tween | null }
@@ -75,6 +77,7 @@ export class BoardEngine {
   private pieces: Piece[] = [];
   private leaving: Leaving[] = [];
   private state: BoardState | null = null;
+  private moveMs = MOVE_MS;
   private flagStart = 0;
   private fallStart = 0;
   private falling: Piece | null = null;
@@ -160,6 +163,7 @@ export class BoardEngine {
     this.state = next;
     const now = performance.now();
     const instant = !previous || this.reducedMotion.matches;
+    this.moveMs = next.moveMs ?? MOVE_MS;
 
     if (this.falling) {
       this.falling.mesh.quaternion.setFromAxisAngle(UP, this.falling.code === "K" ? Math.PI : 0);
@@ -227,7 +231,7 @@ export class BoardEngine {
         piece.square = square;
         if (still) { piece.mesh.position.copy(goal); piece.tween = null; }
         else piece.tween = {
-          from: piece.mesh.position.clone(), to: goal, start: now, duration: MOVE_MS,
+          from: piece.mesh.position.clone(), to: goal, start: now, duration: this.moveMs,
           hop: code.toLowerCase() === "n" ? 1.25 : 0.22,
         };
         staying.push(piece);
@@ -235,7 +239,7 @@ export class BoardEngine {
     }
     for (const piece of loose) {
       if (still) this.scene.remove(piece.mesh);
-      else this.leaving.push({ mesh: piece.mesh, start: now + MOVE_MS * 0.55 });
+      else this.leaving.push({ mesh: piece.mesh, start: now + this.moveMs * 0.55 });
     }
     this.pieces = staying;
   }

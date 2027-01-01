@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import type { UserProfileCache } from "@/lib/profile-cache-types";
@@ -12,6 +12,9 @@ import Card from "@/components/ui/Card";
 import Callout from "@/components/ui/Callout";
 import DailyPuzzle from "@/components/dashboard/DailyPuzzle";
 import BlindSpotHeatmap, { gamesHref } from "@/components/dashboard/BlindSpotHeatmap";
+import PrepTimeline from "@/components/dashboard/PrepTimeline";
+import SignatureGameEmbed from "@/components/dashboard/SignatureGameEmbed";
+import type { JourneyEvent } from "@/lib/dashboard/getJourneyEvents";
 
 interface HomeSummary {
   resolvedKeys: string[];
@@ -29,12 +32,19 @@ interface HomeSummary {
   }>;
   dailyPuzzle: DailyPuzzleData | null;
   dailyTrackingAvailable: boolean;
+  journeyEvents: JourneyEvent[];
 }
 
-const severityDot: Record<string, string> = {
-  high: "bg-neg",
-  medium: "bg-gold",
-  low: "bg-info",
+const severityMeta: Record<string, { dot: string; label: string; badge: string }> = {
+  high: { dot: "bg-flag", label: "High", badge: "bg-flag-wash text-flag border-flag/25" },
+  medium: { dot: "bg-warn", label: "Med", badge: "bg-warn-wash text-warn border-warn/25" },
+  low: { dot: "bg-steel", label: "Low", badge: "bg-steel-wash text-steel border-steel/25" },
+};
+
+const resultMeta: Record<string, { label: string; cls: string }> = {
+  win: { label: "W", cls: "border-baize/30 bg-baize-wash text-baize" },
+  loss: { label: "L", cls: "border-flag/30 bg-flag-wash text-flag" },
+  draw: { label: "D", cls: "border-line-strong/40 bg-well text-ink-2" },
 };
 
 function subscribeToNothing() {
@@ -100,132 +110,201 @@ export default function HomeScreen({ userId }: { userId: string }) {
     : null;
   const nemesisHref = nemesisView ? gamesHref(nemesisView) : null;
 
-  return <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="mx-auto max-w-6xl pb-12">
+  const nextAction = useMemo(() => {
+    if (!summary) return null;
+    if (summary.dailyTrackingAvailable !== false && summary.dailyPuzzle) {
+      return { href: "/dashboard/practice/daily", label: "Today's position is live" };
+    }
+    const nextFlag = queue[0];
+    if (nextFlag) {
+      return {
+        href: `/dashboard/games/${encodeURIComponent(nextFlag.internalGameId)}?ply=${nextFlag.ply}`,
+        label: `Review move ${nextFlag.moveNumber} · ${nextFlag.san}`,
+      };
+    }
+    return summary.totalGames > 0
+      ? { href: "/dashboard/practice", label: "Pick a practice thread" }
+      : { href: "/dashboard/games", label: "Sync your games to begin" };
+  }, [summary, queue]);
+
+  return <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="mx-auto max-w-6xl space-y-8 pb-12 xl:max-w-[84rem]">
     <PageHeader
       eyebrow={todayLabel ?? "Today"}
       title="Make your next move"
+      description="Your daily decision point, the moments worth another look, and where your archive leans."
       aside={profile && profile.pendingNewGamesCount > 0
-        ? <Pill role="status" variant="primary"><Link href="/dashboard/games#game-sync">{profile.pendingNewGamesCount} new games</Link></Pill>
-        : streak > 0 ? <Pill variant="primary">{streak}-day streak</Pill> : undefined}
+        ? <Pill role="status" variant="primary"><Link href="/dashboard/games#game-sync">{profile.pendingNewGamesCount} new games to sync →</Link></Pill>
+        : streak > 0 ? <Pill variant="positive">{streak}-day streak</Pill> : undefined}
     />
-    {error && <p role="alert" className="mt-3 text-xs text-gold-ink">{error}</p>}
+    {error && <p role="alert" className="rounded-lg border border-flag/30 bg-flag-wash px-4 py-2.5 text-xs font-medium text-flag">{error}</p>}
 
-    {summary && <section aria-label="Today at a glance" className="mt-6 flex flex-wrap items-baseline gap-x-10 gap-y-3 border-y border-line py-5">
-      <Stat value={streak} label="day streak" />
-      <Stat value={summary.weeklyResolvedCount} label="positions this week" />
-      <Stat value={unresolvedFlags.length} label={unresolvedFlags.length === 1 ? "moment to review" : "moments to review"} />
-      {(summary.todayResolvedCount ?? 0) > 0 && <span className="text-xs text-pos/80">Today&apos;s rep is done</span>}
+    {summary && <section aria-label="Today at a glance" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard
+        label="Daily streak"
+        value={String(streak)}
+        unit={streak === 1 ? "day" : "days"}
+        tone="baize"
+        foot={(summary.todayResolvedCount ?? 0) > 0 ? "Today's rep is logged" : "Play one position today"}
+      />
+      <Card variant="default" className="flex flex-col justify-between p-4">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-3">This week</p>
+          <span className="notation text-xs font-semibold text-ink-2">{weekDone} / {weekTotal}</span>
+        </div>
+        <div className="mt-3 grid grid-cols-7 gap-1.5" role="progressbar" aria-label="Positions resolved this week" aria-valuemin={0} aria-valuemax={weekTotal} aria-valuenow={weekDone}>
+          {Array.from({ length: weekTotal }, (_, i) => (
+            <span
+              key={i}
+              className={`h-2.5 rounded-sm transition-colors ${i < weekDone ? "bg-baize" : "bg-well border border-line"}`}
+            />
+          ))}
+        </div>
+        <p className="mt-2.5 text-[11px] text-ink-3">{summary.weeklyResolvedCount} positions reviewed this week</p>
+      </Card>
+      <StatCard
+        label="To review"
+        value={String(unresolvedFlags.length)}
+        unit={unresolvedFlags.length === 1 ? "moment" : "moments"}
+        tone={unresolvedFlags.length > 0 ? "flag" : "neutral"}
+        foot={unresolvedFlags.length > 0 ? "Flagged decisions in queue" : "All caught up"}
+      />
+      <StatCard
+        label="Archive analyzed"
+        value={`${summary.evaluatedGames}`}
+        unit={`/ ${summary.totalGames}`}
+        tone="steel"
+        foot={profile?.nemesisSquare ? <>Nemesis square <span className="notation font-semibold text-ink">{profile.nemesisSquare}</span></> : "Building square map"}
+      />
     </section>}
 
-    <div className="mt-8 grid items-start gap-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:gap-14">
-    <div className="min-w-0 space-y-10">
-    <section aria-labelledby="today-daily">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 id="today-daily" className="text-lg font-medium text-ink">Daily position</h2>
-        <Link href="/dashboard/practice/daily" className="text-xs text-mute hover:text-ink">Puzzle archive →</Link>
-      </div>
-      {!summary ? <Card variant="muted" className="p-6 text-sm text-mute">Loading today&apos;s position…</Card>
-        : summary.dailyTrackingAvailable === false
-          ? <Callout role="status" tone="primary" label="Daily puzzle">is getting a tune-up — positions from your saved games are still in Play.</Callout>
-          : summary.dailyPuzzle
-            ? <DailyPuzzle key={`${summary.dailyPuzzle.gameId}:${summary.dailyPuzzle.ply}`} puzzle={summary.dailyPuzzle} />
-            : <Card variant="dashed" className="px-5 py-7">
-                <p className="text-base font-medium text-ink">That&apos;s today&apos;s position explored.</p>
-                <p className="mt-2 text-sm text-mute">Come back tomorrow for another, or keep going with a moment from your games below.</p>
-              </Card>}
-    </section>
+    <div className="grid items-start gap-6 xl:grid-cols-2 xl:gap-8">
+      <div className="min-w-0 space-y-6">
+      <section aria-labelledby="today-daily">
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 id="today-daily" className="text-base font-semibold tracking-tight text-ink">Daily position</h2>
+          <Link href="/dashboard/practice/daily" className="text-xs font-medium text-baize hover:text-baize-hover">Puzzle archive →</Link>
+        </div>
+        {!summary ? <Card variant="muted" className="p-8 text-center text-sm text-ink-3">Loading today&apos;s position…</Card>
+          : summary.dailyTrackingAvailable === false
+            ? <Callout role="status" tone="primary" label="Daily puzzle">is getting a tune-up — positions from your saved games are still in Practice.</Callout>
+            : summary.dailyPuzzle
+              ? <DailyPuzzle key={`${summary.dailyPuzzle.gameId}:${summary.dailyPuzzle.ply}`} puzzle={summary.dailyPuzzle} />
+              : <Card variant="dashed" className="px-6 py-10 text-center">
+                  <p className="text-base font-semibold text-ink">That&apos;s today&apos;s position explored.</p>
+                  <p className="mx-auto mt-2 max-w-md text-sm text-ink-2">Come back tomorrow for another, or replay a flagged moment from the queue.</p>
+                </Card>}
+      </section>
 
-    <section aria-labelledby="today-queue">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id="today-queue" className="text-lg font-medium text-ink">Worth another look</h2>
-        {unresolvedFlags.length > 0 && <Link href="/dashboard/games" className="text-xs text-mute hover:text-ink">All flagged games →</Link>}
+      <section aria-labelledby="today-queue">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="today-queue" className="text-base font-semibold tracking-tight text-ink">Worth another look</h2>
+          {unresolvedFlags.length > 0 && <Link href="/dashboard/games" className="text-xs font-medium text-baize hover:text-baize-hover">All flagged ({unresolvedFlags.length}) →</Link>}
+        </div>
+        {queue.length > 0 ? <Card variant="default" className="divide-y divide-line overflow-hidden p-0">
+          {queue.map((flag) => {
+            const sev = severityMeta[flag.severity] ?? severityMeta.low;
+            return <Link key={`${flag.internalGameId}:${flag.ply}`} href={`/dashboard/games/${encodeURIComponent(flag.internalGameId)}?ply=${flag.ply}`}
+              className="group flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:bg-well/55">
+              <span className={`inline-flex w-11 shrink-0 justify-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] ${sev.badge}`}>
+                {sev.label}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-ink">
+                  <span className="notation font-semibold">{flag.moveNumber}. {flag.san}</span>
+                  <span className="ml-2 font-normal text-ink-3">vs {flag.opponentUsername}</span>
+                </span>
+                <span className="mt-0.5 block text-xs text-ink-3">
+                  {flag.cpLoss !== null ? <><span className="notation font-medium text-flag">−{(flag.cpLoss / 100).toFixed(1)}</span> pawns</> : "Forced mate swing"}
+                  <span className="mx-1.5 opacity-50">·</span>
+                  <span className="capitalize">{flag.gamePhase}</span>
+                </span>
+              </span>
+              <span className="shrink-0 text-xs font-medium text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-baize">Review →</span>
+            </Link>;
+          })}
+        </Card> : summary && summary.totalGames > 0
+          ? <Card variant="muted" className="p-5 text-sm text-ink-3">Nothing flagged yet — either your games are clean or analysis is still running.</Card>
+          : <Card variant="muted" className="p-5 text-sm text-ink-3">Your games will fill this queue as they&apos;re analyzed.</Card>}
+      </section>
       </div>
-      {queue.length > 0 ? <Card variant="muted" className="divide-y divide-line px-4 sm:px-5">
-        {queue.map((flag) => <Link key={`${flag.internalGameId}:${flag.ply}`} href={`/dashboard/games/${encodeURIComponent(flag.internalGameId)}?ply=${flag.ply}`}
-          className="group flex items-center gap-4 py-3.5">
-          <span className={`size-2 shrink-0 rounded-full ${severityDot[flag.severity] ?? "bg-faint"}`} aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm text-ink">Move {flag.moveNumber} · {flag.san} <span className="text-mute">vs {flag.opponentUsername}</span></span>
-            <span className="mt-0.5 block text-xs text-mute">
-              {flag.cpLoss !== null ? `Lost ${(flag.cpLoss / 100).toFixed(1)} pawns` : "Gave up a forced mate"} · {flag.gamePhase}
-            </span>
-          </span>
-          <span className="shrink-0 text-xs text-mute transition-colors group-hover:text-ink">Review →</span>
-        </Link>)}
-      </Card> : summary && summary.totalGames > 0
-        ? <Card variant="muted" className="p-5 text-sm text-mute">Nothing flagged yet — either your games are clean or analysis is still running.</Card>
-        : <Card variant="muted" className="p-5 text-sm text-mute">Your games will fill this page in as they&apos;re analyzed.</Card>}
-    </section>
 
-    {profile && <section>
+      <div className="min-w-0 space-y-6">
+        <section aria-labelledby="today-recent">
+          <div className="mb-3 flex items-baseline justify-between gap-4">
+            <h2 id="today-recent" className="text-base font-semibold tracking-tight text-ink">Recent games</h2>
+            <Link href="/dashboard/games?view=all" className="text-xs font-medium text-baize hover:text-baize-hover">Library →</Link>
+          </div>
+          {summary?.recentGames.length ? <Card variant="default" className="divide-y divide-line overflow-hidden p-0">
+            {summary.recentGames.map((game) => {
+              const res = resultMeta[game.result] ?? resultMeta.draw;
+              return <Link key={game.gameId} href={`/dashboard/games/${encodeURIComponent(game.gameId)}`} className="group flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-well/55">
+                <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[11px] font-bold ${res.cls}`}>
+                  {res.label}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-ink">vs {game.opponentUsername}</span>
+                  <span className="block truncate text-xs text-ink-3">{game.openingName ?? "Opening unavailable"}</span>
+                </span>
+                <span className="shrink-0 text-xs text-ink-3 group-hover:text-baize">→</span>
+              </Link>;
+            })}
+          </Card> : <Card variant="muted" className="p-5 text-sm text-ink-3">{summary ? "No games are saved yet." : "Recent games will appear here."}</Card>}
+        </section>
+
+        {summary && <PrepTimeline events={summary.journeyEvents ?? []} next={nextAction} />}
+      </div>
+    </div>
+
+    {profile && <section aria-labelledby="today-heatmap">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
         <div>
-          <h2 className="text-lg font-medium text-ink">
+          <h2 id="today-heatmap" className="text-base font-semibold tracking-tight text-ink">
             {profile.nemesisSquare
-              ? <>Your nemesis square is {nemesisHref
-                  ? <Link href={nemesisHref} className="font-mono text-gold-ink underline-offset-2 hover:underline">{profile.nemesisSquare}</Link>
-                  : <span className="font-mono text-gold-ink">{profile.nemesisSquare}</span>}</>
+              ? <>Where your games go wrong — nemesis square {nemesisHref
+                  ? <Link href={nemesisHref} className="notation text-flag underline-offset-2 hover:underline">{profile.nemesisSquare}</Link>
+                  : <span className="notation text-flag">{profile.nemesisSquare}</span>}</>
               : "Where your games go wrong"}
           </h2>
+          <p className="mt-0.5 text-xs text-ink-3">Concentration of flagged decisions across the 64 squares.</p>
         </div>
-        <Link href="/dashboard/signature/patterns" className="text-xs text-mute hover:text-ink">All patterns →</Link>
+        <Link href="/dashboard/signature/patterns" className="text-xs font-medium text-baize hover:text-baize-hover">Open full patterns →</Link>
       </div>
-      <BlindSpotHeatmap data={profile.heatmapData} />
-    </section>}
-    </div>
-
-    <div className="min-w-0 space-y-10">
-    {summary && <section aria-label="Weekly practice" className="flex flex-wrap items-center gap-x-6 gap-y-3">
-      <p className="w-32 shrink-0 text-[10px] font-medium uppercase tracking-[0.2em] text-mute">This week</p>
-      <div className="h-1.5 min-w-40 flex-1 overflow-hidden rounded-full bg-panel" role="progressbar" aria-label="Positions resolved this week" aria-valuemin={0} aria-valuemax={weekTotal} aria-valuenow={weekDone}>
-        <div className="h-full rounded-full bg-gold/80 transition-[width]" style={{ width: `${(weekDone / weekTotal) * 100}%` }} />
-      </div>
-      <p className="font-mono text-xs tabular-nums text-mute">{weekDone} / {weekTotal} positions</p>
+      <Card variant="default" className="p-4 sm:p-6">
+        <BlindSpotHeatmap data={profile.heatmapData} showThemeControls={false} />
+      </Card>
     </section>}
 
-    <section>
-      <div className="mb-3 flex items-baseline justify-between gap-4">
-        <h2 className="text-lg font-medium text-ink">Recent games</h2>
-        <Link href="/dashboard/games?view=all" className="text-xs text-mute hover:text-ink">All games →</Link>
-      </div>
-      {summary?.recentGames.length ? <ul className="divide-y divide-line">
-        {summary.recentGames.map((game) => <li key={game.gameId}>
-          <Link href={`/dashboard/games/${encodeURIComponent(game.gameId)}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 text-sm hover:text-ink">
-            <span className="text-ink">vs {game.opponentUsername}<span className="ml-3 text-xs capitalize text-mute">{game.result}</span></span>
-            <span className="text-xs text-mute">{game.openingName ?? "Opening unavailable"}</span>
-          </Link>
-        </li>)}
-      </ul> : <p className="py-4 text-sm text-mute">{summary ? "No games are saved yet." : "Recent games will appear here."}</p>}
+    <section aria-label="Signature game" className="flex justify-center sm:justify-end">
+      <SignatureGameEmbed />
     </section>
-
-    {summary && <Card variant="muted" className="p-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-medium text-ink">Progress</h2>
-        <Link href="/dashboard/signature" className="text-xs text-mute hover:text-ink">Open →</Link>
-      </div>
-      <dl className="mt-4 grid grid-cols-3 gap-3">
-        <div>
-          <dt className="text-[10px] font-medium uppercase tracking-[0.2em] text-mute">Analyzed</dt>
-          <dd className="mt-1 font-mono text-lg tabular-nums text-ink">{summary.evaluatedGames}<span className="text-mute">/{summary.totalGames}</span></dd>
-        </div>
-        <div>
-          <dt className="text-[10px] font-medium uppercase tracking-[0.2em] text-mute">Flagged</dt>
-          <dd className="mt-1 font-mono text-lg tabular-nums text-ink">{unresolvedFlags.length}</dd>
-        </div>
-        <div>
-          <dt className="text-[10px] font-medium uppercase tracking-[0.2em] text-mute">This week</dt>
-          <dd className="mt-1 font-mono text-lg tabular-nums text-ink">{weekDone}<span className="text-mute">/{weekTotal}</span></dd>
-        </div>
-      </dl>
-    </Card>}
-    </div>
-    </div>
   </motion.main>;
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
-  return <div>
-    <span className="font-display text-[2rem] font-medium leading-none tabular-nums text-ink">{value}</span>{" "}
-    <span className="text-xs text-mute">{label}</span>
-  </div>;
+function StatCard({
+  label,
+  value,
+  unit,
+  foot,
+  tone,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  foot: ReactNode;
+  tone: "baize" | "flag" | "steel" | "neutral";
+}) {
+  const accent = {
+    baize: "border-l-baize",
+    flag: "border-l-flag",
+    steel: "border-l-steel",
+    neutral: "border-l-line-strong",
+  }[tone];
+  return <Card variant="default" className={`border-l-[3px] p-4 ${accent}`}>
+    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-3">{label}</p>
+    <p className="mt-1.5 flex items-baseline gap-1.5">
+      <span className="notation text-3xl font-semibold leading-none tracking-tight text-ink">{value}</span>
+      <span className="text-xs text-ink-3">{unit}</span>
+    </p>
+    <p className="mt-2 text-[11px] text-ink-3">{foot}</p>
+  </Card>;
 }

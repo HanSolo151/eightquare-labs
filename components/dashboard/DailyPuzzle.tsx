@@ -105,33 +105,69 @@ export default function DailyPuzzle({ puzzle }: { puzzle: DailyPuzzleData }) {
   }
 
   const interactive = prepared && !solved && status !== "checking" && status !== "saving" && !busySkipping;
-  return <Card variant="muted" className="p-4 sm:p-6">
-    <p className="text-sm text-mute">From your game with <span className="text-ink">{puzzle.opponentUsername}</span>. Take a moment to read the position before moving.</p>
-    <details className="group mt-3 text-xs text-mute">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-2 hover:text-ink/70 [&::-webkit-details-marker]:hidden">Puzzle settings <span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span></summary>
-      <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-xl border border-line bg-card p-3 leading-5">
-        <input className="mt-1 accent-gold" type="checkbox" checked={acceptNearEqual} onChange={(event) => setAcceptNearEqual(event.target.checked)} disabled={solved || status === "checking" || status === "saving"} />
-        Accept a strong alternative within 0.25 pawns of the top engine move
-      </label>
-    </details>
-    <div className="mx-auto mt-4 w-full max-w-[460px]">
-      <ChessgroundBoard fen={boardFen} orientation={puzzle.playerColor} interactive={interactive} turnColor={puzzle.playerColor} dests={dests} onUserMove={(from, to) => void onUserMove(from, to)} />
+  return <Card variant="default" className="overflow-hidden p-0">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-well/55 px-4 py-3 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span
+          aria-hidden="true"
+          className={`h-3.5 w-3.5 shrink-0 rounded-full border border-line-strong ${puzzle.playerColor === "white" ? "bg-white" : "bg-[#1b201d]"}`}
+        />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-ink">vs {puzzle.opponentUsername}</p>
+          <p className="text-[11px] text-ink-3 capitalize">{puzzle.playerColor} to move · Find the strongest continuation</p>
+        </div>
+      </div>
+      <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] ${
+        solved
+          ? "border-baize/30 bg-baize-wash text-baize"
+          : prepared
+            ? "border-line-strong/40 bg-sheet text-ink-2"
+            : "border-line bg-sheet/60 text-ink-3"
+      }`}>
+        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${solved ? "bg-baize" : prepared ? "bg-baize animate-pulse" : "bg-ink-3"}`} />
+        {solved ? "Solved" : prepared ? "Ready" : prepareFailed ? "Offline" : "Loading"}
+      </span>
     </div>
-    {!prepared && <p className="mt-3 min-h-5 text-center text-xs text-mute" role="status">
-      {prepareFailed ? "This position could not load." : "Setting up the position…"}
-    </p>}
-    {prepareFailed && <div className="mt-2 text-center">
-      <Button type="button" onClick={() => { setPrepareFailed(false); setPrepareAttempt((attempt) => attempt + 1); }}>Retry engine</Button>
-    </div>}
-    <p className="mt-3 min-h-5 text-center text-xs" aria-live="polite">
-      {status === "checking" && "Checking your move…"}
-      {status === "saving" && "Correct. Saving progress…"}
-      {status === "correct" && <span className="text-gold-ink">Lovely find. This position is saved to your practice history.</span>}
-      {status === "incorrect" && "The engine sees a stronger continuation. Look for a check, capture, or threat, then try again."}
-      {status === "error" && "Could not save that just now. Try the move again."}
-    </p>
-    <div className="mt-3 flex justify-center gap-3">
-      <Button type="button" onClick={() => void skip()} disabled={busySkipping || status === "checking" || status === "saving" || solved}>{busySkipping ? "Saving…" : "Try another position"}</Button>
+
+    <div className="bg-baize-felt/60 px-4 py-5 sm:px-6 sm:py-6">
+      <div className="board-frame mx-auto w-full max-w-[460px] overflow-hidden rounded-lg p-1.5">
+        <ChessgroundBoard fen={boardFen} orientation={puzzle.playerColor} interactive={interactive} turnColor={puzzle.playerColor} dests={dests} onUserMove={(from, to) => void onUserMove(from, to)} />
+      </div>
+      <div className="mx-auto mt-3 max-w-[460px] text-center">
+        {!prepared && (
+          <p className="min-h-5 text-xs text-ink-3" role="status">
+            {prepareFailed ? "This position could not load." : "Setting up Stockfish for this position…"}
+          </p>
+        )}
+        {prepareFailed && (
+          <Button type="button" size="sm" className="mt-2" onClick={() => { setPrepareFailed(false); setPrepareAttempt((attempt) => attempt + 1); }}>Retry engine</Button>
+        )}
+        {status !== "idle" && (
+          <p className={`mt-2 inline-flex rounded-lg border px-3 py-1.5 text-xs font-medium ${
+            status === "correct"
+              ? "border-baize/30 bg-baize-wash text-baize"
+              : status === "incorrect" || status === "error"
+                ? "border-flag/30 bg-flag-wash text-flag"
+                : "border-line bg-sheet text-ink-2"
+          }`} aria-live="polite">
+            {status === "checking" && "Checking your move…"}
+            {status === "saving" && "Correct. Saving progress…"}
+            {status === "correct" && "Sharp find — saved to your practice history."}
+            {status === "incorrect" && "Stronger move exists. Look for a check, capture, or threat."}
+            {status === "error" && "Could not save that just now. Try the move again."}
+          </p>
+        )}
+      </div>
+    </div>
+
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-sheet px-4 py-3 sm:px-5">
+      <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-2">
+        <input type="checkbox" checked={acceptNearEqual} onChange={(event) => setAcceptNearEqual(event.target.checked)} disabled={solved || status === "checking" || status === "saving"} />
+        <span>Accept within 0.25 pawns of top move</span>
+      </label>
+      <Button type="button" variant="secondary" size="sm" onClick={() => void skip()} disabled={busySkipping || status === "checking" || status === "saving" || solved}>
+        {busySkipping ? "Loading…" : "Next position →"}
+      </Button>
     </div>
   </Card>;
 }

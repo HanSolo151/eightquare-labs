@@ -89,7 +89,7 @@ async function FormPageContent({ searchParams }: { searchParams: Promise<{ sourc
 
     {styleDrift && <Card>
       <CardHeader eyebrow="Style drift" title={`How your style vector moved · ${styleDrift.baselineLabel} → ${styleDrift.currentLabel}`} detail={`Mean style features over each snapshot's recent ${styleDrift.gameCount}-game window. Raw units — direction matters more than size.`} />
-      <div className="mt-4 overflow-x-auto">
+      <div className="scroll-x mt-4">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-line text-[10px] uppercase tracking-[0.18em] text-mute">
@@ -115,5 +115,6 @@ async function FormPageContent({ searchParams }: { searchParams: Promise<{ sourc
       </div>
       <p className="mt-3 text-[11px] text-mute">Snapshots are taken at most weekly. The board-level version lives under Patterns → Then vs now.</p>
     </Card>}
+
   </div>;
 }

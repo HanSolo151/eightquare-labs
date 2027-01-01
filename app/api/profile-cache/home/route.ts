@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { getDailyPuzzle } from "@/lib/puzzle/getDailyPuzzle";
+import { getJourneyEvents } from "@/lib/dashboard/getJourneyEvents";
 
 function startOfUtcWeek(now: Date): Date {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -34,7 +35,7 @@ export async function GET() {
 
   const weekStart = startOfUtcWeek(new Date());
   try {
-    const [sparResolutions, solvedPuzzles, recentGames, totalGames, evaluatedGames] = await Promise.all([
+    const [sparResolutions, solvedPuzzles, recentGames, totalGames, evaluatedGames, journeyEvents] = await Promise.all([
       prisma.resolvedSparPosition.findMany({
         where: { userId },
         select: { gameId: true, ply: true, resolvedAt: true },
@@ -51,6 +52,10 @@ export async function GET() {
       }),
       prisma.game.count({ where: { userId } }),
       prisma.game.count({ where: { userId, eval: { isNot: null } } }),
+      getJourneyEvents(userId).catch((error: unknown) => {
+        console.error("Journey events failed:", error);
+        return [];
+      }),
     ]);
 
     const resolvedThisWeek = new Set<string>();
@@ -101,6 +106,7 @@ export async function GET() {
       evaluatedGames,
       dailyPuzzle: daily.puzzle,
       dailyTrackingAvailable: daily.trackingAvailable,
+      journeyEvents,
       recentGames: recentGames.map((game) => ({
         gameId: game.id,
         opponentUsername: game.opponentUsername,
