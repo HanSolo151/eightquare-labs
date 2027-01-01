@@ -1,19 +1,21 @@
 import { prisma } from "@/lib/prisma";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 import type { PlayerProfile, WeaknessProfile } from "@/types";
 
 const RECENT_FLAGS_LIMIT = 10;
 
 /** Reads the signed-in user's persisted dashboard data without recomputing it. */
-export async function getDashboardData(userId: string) {
+export async function getDashboardData(userId: string, source: SourceFilter = "all") {
+  const sourceWhere = gameSourceWhere(source);
   const [user, profileRow, weaknessRow, totalGames, evaluatedGames, recentFlagRows] =
     await Promise.all([
       prisma.user.findUnique({ where: { id: userId } }),
       prisma.playerProfile.findUnique({ where: { userId } }),
       prisma.weaknessProfileRow.findUnique({ where: { userId } }),
-      prisma.game.count({ where: { userId } }),
-      prisma.game.count({ where: { userId, eval: { isNot: null } } }),
+      prisma.game.count({ where: { userId, ...sourceWhere } }),
+      prisma.game.count({ where: { userId, ...sourceWhere, eval: { isNot: null } } }),
       prisma.flaggedMove.findMany({
-        where: { game: { userId } },
+        where: { game: { userId, ...sourceWhere } },
       orderBy: [
         { game: { lichessCreatedAt: { sort: "desc", nulls: "last" } } },
         { ply: "desc" },

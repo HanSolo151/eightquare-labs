@@ -1,4 +1,6 @@
+import { Chess } from "chess.js";
 import { prisma } from "@/lib/prisma";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 import type { EvalPoint, WeaknessPattern } from "@/types";
 import { toPlayerPerspective } from "@/lib/eval/toPlayerPerspective";
 
@@ -43,15 +45,16 @@ export interface OpeningBreadth {
 }
 
 /** Count distinct recorded ECO codes and separately report games without one. */
-export async function getOpeningBreadth(userId: string): Promise<OpeningBreadth> {
+export async function getOpeningBreadth(userId: string, source: SourceFilter = "all"): Promise<OpeningBreadth> {
+  const sourceWhere = gameSourceWhere(source);
   const [ecoRows, gamesWithEco, gamesWithoutEco] = await Promise.all([
     prisma.game.findMany({
-      where: { userId, openingEco: { not: null } },
+      where: { userId, ...sourceWhere, openingEco: { not: null } },
       select: { openingEco: true },
       distinct: ["openingEco"],
     }),
-    prisma.game.count({ where: { userId, openingEco: { not: null } } }),
-    prisma.game.count({ where: { userId, openingEco: null } }),
+    prisma.game.count({ where: { userId, ...sourceWhere, openingEco: { not: null } } }),
+    prisma.game.count({ where: { userId, ...sourceWhere, openingEco: null } }),
   ]);
   return { distinctEcoCount: ecoRows.length, gamesWithEco, gamesWithoutEco };
 }
@@ -67,11 +70,12 @@ const COMEBACK_INDEX_THRESHOLD_CP = -200;
 const COMEBACK_INDEX_MIN_EVAL_DEPTH = 10;
 
 /** Share of evaluated wins that recovered from a 2-pawn deficit or forced mate. */
-export async function getComebackIndex(userId: string): Promise<ComebackIndex> {
+export async function getComebackIndex(userId: string, source: SourceFilter = "all"): Promise<ComebackIndex> {
+  const sourceWhere = gameSourceWhere(source);
   const [totalWinCount, evaluatedWins] = await Promise.all([
-    prisma.game.count({ where: { userId, result: "win" } }),
+    prisma.game.count({ where: { userId, ...sourceWhere, result: "win" } }),
     prisma.game.findMany({
-      where: { userId, result: "win", eval: { isNot: null } },
+      where: { userId, ...sourceWhere, result: "win", eval: { isNot: null } },
       select: { playerColor: true, eval: { select: { points: true } } },
     }),
   ]);
@@ -120,9 +124,9 @@ export interface BlunderHourStats {
 const MIN_BLUNDER_HOUR_GAMES = 5;
 
 /** Player-colored flagged moves per game grouped by UTC game-start hour. */
-export async function getBlunderHourStats(userId: string): Promise<BlunderHourStats> {
+export async function getBlunderHourStats(userId: string, source: SourceFilter = "all"): Promise<BlunderHourStats> {
   const games = await prisma.game.findMany({
-    where: { userId, lichessCreatedAt: { not: null } },
+    where: { userId, ...gameSourceWhere(source), lichessCreatedAt: { not: null } },
     select: {
       playerColor: true,
       lichessCreatedAt: true,
@@ -167,10 +171,59 @@ export interface PersonalRecords {
   } | null;
   longestWin: { gameId: string; opponentUsername: string; plyCount: number; playedAt: string | null } | null;
   bestWinVsHigherRated: { gameId: string; opponentUsername: string; ratingGap: number; opponentRating: number; playedAt: string | null } | null;
+  mostAccurateGame: {
+    gameId: string;
+    accuracyPct: number;
+    comparablePlies: number;
+    opponentUsername: string;
+    playedAt: string | null;
+  } | null;
+  fastestMate: {
+    gameId: string;
+    ply: number;
+    mateIn: number;
+    opponentUsername: string;
+    playedAt: string | null;
+  } | null;
 }
 
 const MIN_COMEBACK_EVAL_DEPTH = 10;
 const FORCED_MATE_SORT_SCORE = 1_000_000;
+const ACCURACY_SAMPLE_LIMIT = 200;
+const MIN_ACCURACY_PLAYER_PLIES = 10;
+
+/**
+ * Share of the player's own plies where the played move equals the engine's
+ * top choice at depth >= 10. Returns null when too few plies are comparable.
+ */
+function gameAccuracy(moves: unknown, points: unknown, playerColor: "white" | "black"): { accuracyPct: number; comparablePlies: number } | null {
+  if (!Array.isArray(moves) || !Array.isArray(points)) return null;
+  const chess = new Chess();
+  let comparable = 0;
+  let matches = 0;
+  for (let ply = 0; ply < moves.length; ply++) {
+    const san = moves[ply];
+    if (typeof san !== "string") break;
+    const isPlayerPly = (ply % 2 === 0) === (playerColor === "white");
+    let move;
+    try {
+      move = chess.move(san);
+    } catch {
+      break;
+    }
+    if (!isPlayerPly) continue;
+    const point = points[ply];
+    if (!point || typeof point !== "object" || Array.isArray(point)) continue;
+    const bestMoveUci = (point as Partial<EvalPoint>).bestMoveUci;
+    if (typeof bestMoveUci !== "string" || !bestMoveUci) continue;
+    comparable++;
+    const playedUci = `${move.from}${move.to}${move.promotion ?? ""}`.toLowerCase();
+    if (playedUci === bestMoveUci.toLowerCase()) matches++;
+  }
+  if (comparable < MIN_ACCURACY_PLAYER_PLIES) return null;
+  return { accuracyPct: Math.round((matches / comparable) * 1000) / 10, comparablePlies: comparable };
+}
+
 type ComebackCandidate = {
   rank: number;
   ply: number;
@@ -184,10 +237,11 @@ type ComebackCandidate = {
  * forced mate against the player. Mate scores are ranked separately and are
  * never displayed as centipawns.
  */
-export async function getPersonalRecords(userId: string): Promise<PersonalRecords> {
-  const [wonGames, evaluatedWins] = await Promise.all([
+export async function getPersonalRecords(userId: string, source: SourceFilter = "all"): Promise<PersonalRecords> {
+  const sourceWhere = gameSourceWhere(source);
+  const [wonGames, evaluatedWins, accuracyCandidates] = await Promise.all([
     prisma.game.findMany({
-      where: { userId, result: "win" },
+      where: { userId, ...sourceWhere, result: "win" },
       select: {
         id: true,
         opponentUsername: true,
@@ -198,10 +252,24 @@ export async function getPersonalRecords(userId: string): Promise<PersonalRecord
       },
     }),
     prisma.game.findMany({
-      where: { userId, result: "win", eval: { isNot: null } },
+      where: { userId, ...sourceWhere, result: "win", eval: { isNot: null } },
+      orderBy: [{ lichessCreatedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       select: {
         id: true,
         playerColor: true,
+        eval: { select: { points: true } },
+      },
+    }),
+    prisma.game.findMany({
+      where: { userId, ...sourceWhere, eval: { isNot: null } },
+      orderBy: [{ lichessCreatedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      take: ACCURACY_SAMPLE_LIMIT,
+      select: {
+        id: true,
+        opponentUsername: true,
+        playerColor: true,
+        moves: true,
+        lichessCreatedAt: true,
         eval: { select: { points: true } },
       },
     }),
@@ -210,6 +278,9 @@ export async function getPersonalRecords(userId: string): Promise<PersonalRecord
   let biggestComeback: PersonalRecords["biggestComeback"] = null;
   let longestWin: PersonalRecords["longestWin"] = null;
   let bestWinVsHigherRated: PersonalRecords["bestWinVsHigherRated"] = null;
+  let mostAccurateGame: PersonalRecords["mostAccurateGame"] = null;
+  let fastestMate: PersonalRecords["fastestMate"] = null;
+  let fastestMateIn = Number.POSITIVE_INFINITY;
 
   for (const game of wonGames) {
     const plyCount = Array.isArray(game.moves)
@@ -235,6 +306,21 @@ export async function getPersonalRecords(userId: string): Promise<PersonalRecord
     }
   }
 
+  for (const game of accuracyCandidates) {
+    if (game.playerColor !== "white" && game.playerColor !== "black") continue;
+    const accuracy = gameAccuracy(game.moves, game.eval?.points, game.playerColor);
+    if (!accuracy) continue;
+    if (!mostAccurateGame || accuracy.accuracyPct > mostAccurateGame.accuracyPct) {
+      mostAccurateGame = {
+        gameId: game.id,
+        accuracyPct: accuracy.accuracyPct,
+        comparablePlies: accuracy.comparablePlies,
+        opponentUsername: game.opponentUsername,
+        playedAt: game.lichessCreatedAt?.toISOString() ?? null,
+      };
+    }
+  }
+
   const wonGameById = new Map(wonGames.map((game) => [game.id, game]));
   let biggestComebackRank = Number.POSITIVE_INFINITY;
   for (const game of evaluatedWins) {
@@ -244,11 +330,21 @@ export async function getPersonalRecords(userId: string): Promise<PersonalRecord
     if (!Array.isArray(rawPoints)) continue;
 
     let gameWorst: ComebackCandidate | null = null;
+    let gameMateIn: number | null = null;
+    let gameMatePly = -1;
 
     for (const raw of rawPoints) {
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
       const point = raw as Partial<EvalPoint>;
       if (!Number.isInteger(point.ply) || point.ply! < 0 || !Number.isFinite(point.depth) || point.depth! < MIN_COMEBACK_EVAL_DEPTH) continue;
+
+      if (typeof point.mateAfter === "number" && Number.isFinite(point.mateAfter) && point.mateAfter !== 0) {
+        const mateForPlayer = toPlayerPerspective(point.mateAfter, point.ply!, game.playerColor);
+        if (mateForPlayer > 0 && (gameMateIn === null || mateForPlayer < gameMateIn)) {
+          gameMateIn = mateForPlayer;
+          gameMatePly = point.ply!;
+        }
+      }
 
       let candidate: ComebackCandidate | null = null;
       if (typeof point.cpAfter === "number" && Number.isFinite(point.cpAfter)) {
@@ -275,6 +371,17 @@ export async function getPersonalRecords(userId: string): Promise<PersonalRecord
       if (!gameWorst || candidate.rank < gameWorst.rank || isMoreSevereMate) gameWorst = candidate;
     }
 
+    if (gameMateIn !== null && gameMateIn < fastestMateIn) {
+      fastestMateIn = gameMateIn;
+      fastestMate = {
+        gameId: game.id,
+        ply: gameMatePly,
+        mateIn: gameMateIn,
+        opponentUsername: gameSummary.opponentUsername,
+        playedAt: gameSummary.lichessCreatedAt?.toISOString() ?? null,
+      };
+    }
+
     const qualifies = gameWorst && (
       gameWorst.forcedMateAgainstPlayerIn !== null ||
       (gameWorst.cpForPlayer !== null && gameWorst.cpForPlayer <= -300)
@@ -292,7 +399,185 @@ export async function getPersonalRecords(userId: string): Promise<PersonalRecord
     };
   }
 
-  return { biggestComeback, longestWin, bestWinVsHigherRated };
+  return { biggestComeback, longestWin, bestWinVsHigherRated, mostAccurateGame, fastestMate };
+}
+
+// --- Anti-Signature ---------------------------------------------------------
+// The positive mirror: phases of the game where the player's own moves match
+// the engine's first choice more often than their overall baseline.
+
+export type AccuracyPhase = "opening" | "middlegame" | "endgame";
+
+const ANTI_SIGNATURE_SAMPLE_LIMIT = 200;
+const ANTI_SIGNATURE_MIN_PHASE_PLIES = 30;
+const ANTI_SIGNATURE_MIN_LIFT_PP = 5;
+
+function playedUciByPly(moves: unknown): (string | null)[] | null {
+  if (!Array.isArray(moves)) return null;
+  const chess = new Chess();
+  const result: (string | null)[] = [];
+  for (const san of moves) {
+    if (typeof san !== "string") break;
+    try {
+      const move = chess.move(san);
+      result.push(move ? `${move.from}${move.to}${move.promotion ?? ""}`.toLowerCase() : null);
+    } catch {
+      break;
+    }
+  }
+  return result;
+}
+
+function accuracyPhaseForPly(ply: number, totalPlies: number): AccuracyPhase {
+  const moveNumber = Math.floor(ply / 2) + 1;
+  if (moveNumber <= 10) return "opening";
+  if (ply >= totalPlies - 20) return "endgame";
+  return "middlegame";
+}
+
+export interface AntiSignaturePhaseStat {
+  phase: AccuracyPhase;
+  accuracyPct: number;
+  comparablePlies: number;
+}
+
+export interface AntiSignature {
+  gameCount: number;
+  overallAccuracyPct: number | null;
+  overallComparablePlies: number;
+  phases: AntiSignaturePhaseStat[];
+  topPhase: AntiSignaturePhaseStat | null;
+}
+
+/**
+ * Per-phase engine-best-move rate across the player's most recent evaluated
+ * games. Only phases beating the overall rate by a real margin qualify, so the
+ * card stays quiet unless there is a genuine strength to name.
+ */
+export async function getAntiSignature(userId: string, source: SourceFilter = "all"): Promise<AntiSignature | null> {
+  const sourceWhere = gameSourceWhere(source);
+  const games = await prisma.game.findMany({
+    where: { userId, ...sourceWhere, eval: { isNot: null } },
+    orderBy: [{ lichessCreatedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    take: ANTI_SIGNATURE_SAMPLE_LIMIT,
+    select: { playerColor: true, moves: true, eval: { select: { points: true } } },
+  });
+  if (games.length === 0) return null;
+
+  const totals: Record<AccuracyPhase | "overall", { matches: number; comparable: number }> = {
+    overall: { matches: 0, comparable: 0 },
+    opening: { matches: 0, comparable: 0 },
+    middlegame: { matches: 0, comparable: 0 },
+    endgame: { matches: 0, comparable: 0 },
+  };
+
+  for (const game of games) {
+    if (game.playerColor !== "white" && game.playerColor !== "black") continue;
+    const points = game.eval?.points;
+    const uciByPly = playedUciByPly(game.moves);
+    if (!Array.isArray(points) || !uciByPly) continue;
+    for (let ply = 0; ply < uciByPly.length; ply++) {
+      if ((ply % 2 === 0) !== (game.playerColor === "white")) continue;
+      const point = points[ply];
+      if (!point || typeof point !== "object" || Array.isArray(point)) continue;
+      const bestMoveUci = (point as Partial<EvalPoint>).bestMoveUci;
+      const uci = uciByPly[ply];
+      if (typeof bestMoveUci !== "string" || !bestMoveUci || !uci) continue;
+      const phase = accuracyPhaseForPly(ply, uciByPly.length);
+      totals.overall.comparable++;
+      totals[phase].comparable++;
+      if (uci === bestMoveUci.toLowerCase()) {
+        totals.overall.matches++;
+        totals[phase].matches++;
+      }
+    }
+  }
+
+  const pct = (bucket: { matches: number; comparable: number }) =>
+    bucket.comparable > 0 ? Math.round((bucket.matches / bucket.comparable) * 1000) / 10 : null;
+  const overallAccuracyPct = pct(totals.overall);
+  if (overallAccuracyPct === null) return null;
+
+  const phases: AntiSignaturePhaseStat[] = (["opening", "middlegame", "endgame"] as const)
+    .map((phase) => ({ phase, accuracyPct: pct(totals[phase]) ?? 0, comparablePlies: totals[phase].comparable }))
+    .filter((stat) => stat.comparablePlies >= ANTI_SIGNATURE_MIN_PHASE_PLIES)
+    .sort((a, b) => b.accuracyPct - a.accuracyPct);
+
+  const topPhase = phases.find((stat) => stat.accuracyPct >= overallAccuracyPct + ANTI_SIGNATURE_MIN_LIFT_PP) ?? null;
+  return {
+    gameCount: games.length,
+    overallAccuracyPct,
+    overallComparablePlies: totals.overall.comparable,
+    phases,
+    topPhase,
+  };
+}
+
+// --- What Changed -----------------------------------------------------------
+// Fires only when a flag type disappears between two recent windows of games.
+
+export interface WhatChanged {
+  flagType: string;
+  label: string;
+  priorCount: number;
+  recentCount: number;
+  windowGames: number;
+}
+
+const WHAT_CHANGED_WINDOW = 40;
+const WHAT_CHANGED_MIN_PRIOR = 3;
+
+const FLAG_TYPE_LABELS: Record<string, string> = {
+  decision_error: "decision errors",
+  evaluation_cascade: "evaluation cascades",
+  collapse: "collapses",
+  pattern_repeat: "repeated patterns",
+  tilt_cascade: "tilt cascades",
+  time_paradox: "time-pressure flags",
+};
+
+export async function getWhatChanged(userId: string, source: SourceFilter = "all"): Promise<WhatChanged | null> {
+  const sourceWhere = gameSourceWhere(source);
+  const games = await prisma.game.findMany({
+    where: { userId, ...sourceWhere },
+    orderBy: [{ lichessCreatedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    take: WHAT_CHANGED_WINDOW * 2,
+    select: { id: true, playerColor: true },
+  });
+  if (games.length < WHAT_CHANGED_WINDOW * 2) return null;
+
+  const recentIds = new Set(games.slice(0, WHAT_CHANGED_WINDOW).map((game) => game.id));
+  const priorIds = new Set(games.slice(WHAT_CHANGED_WINDOW).map((game) => game.id));
+  const colorByGameId = new Map(games.map((game) => [game.id, game.playerColor]));
+
+  const flags = await prisma.flaggedMove.findMany({
+    where: { gameId: { in: [...recentIds, ...priorIds] } },
+    select: { gameId: true, flagType: true, color: true },
+  });
+
+  const counts = new Map<string, { recent: number; prior: number }>();
+  for (const flag of flags) {
+    if (flag.color !== colorByGameId.get(flag.gameId)) continue;
+    const bucket = counts.get(flag.flagType) ?? { recent: 0, prior: 0 };
+    if (recentIds.has(flag.gameId)) bucket.recent++;
+    else if (priorIds.has(flag.gameId)) bucket.prior++;
+    counts.set(flag.flagType, bucket);
+  }
+
+  let best: WhatChanged | null = null;
+  for (const [flagType, bucket] of counts) {
+    if (bucket.prior < WHAT_CHANGED_MIN_PRIOR || bucket.recent !== 0) continue;
+    if (!best || bucket.prior > best.priorCount) {
+      best = {
+        flagType,
+        label: FLAG_TYPE_LABELS[flagType] ?? flagType.replaceAll("_", " "),
+        priorCount: bucket.prior,
+        recentCount: bucket.recent,
+        windowGames: WHAT_CHANGED_WINDOW,
+      };
+    }
+  }
+  return best;
 }
 
 export interface MostExpensiveMove {
@@ -306,10 +591,11 @@ export interface MostExpensiveMove {
 }
 
 /** Largest recorded loss from one of the account holder's own moves. */
-export async function getMostExpensiveMove(userId: string): Promise<MostExpensiveMove | null> {
+export async function getMostExpensiveMove(userId: string, source: SourceFilter = "all"): Promise<MostExpensiveMove | null> {
+  const sourceWhere = gameSourceWhere(source);
   const [whiteMove, blackMove] = await Promise.all([
     prisma.flaggedMove.findFirst({
-      where: { color: "white", game: { userId, playerColor: "white" } },
+      where: { color: "white", cpLoss: { not: null }, game: { userId, ...sourceWhere, playerColor: "white" } },
       orderBy: { cpLoss: "desc" },
       select: {
         gameId: true,
@@ -321,7 +607,7 @@ export async function getMostExpensiveMove(userId: string): Promise<MostExpensiv
       },
     }),
     prisma.flaggedMove.findFirst({
-      where: { color: "black", game: { userId, playerColor: "black" } },
+      where: { color: "black", cpLoss: { not: null }, game: { userId, ...sourceWhere, playerColor: "black" } },
       orderBy: { cpLoss: "desc" },
       select: {
         gameId: true,
@@ -333,7 +619,9 @@ export async function getMostExpensiveMove(userId: string): Promise<MostExpensiv
       },
     }),
   ]);
-  const row = !whiteMove ? blackMove : !blackMove ? whiteMove : whiteMove.cpLoss >= blackMove.cpLoss ? whiteMove : blackMove;
+  const cpMoves = [whiteMove, blackMove].filter((move): move is NonNullable<typeof move> & { cpLoss: number } =>
+    move !== null && move.cpLoss !== null);
+  const row = cpMoves.sort((a, b) => b.cpLoss - a.cpLoss)[0];
   if (!row) return null;
   return {
     gameId: row.gameId,
@@ -347,19 +635,21 @@ export async function getMostExpensiveMove(userId: string): Promise<MostExpensiv
 }
 
 /** A descriptive comparison of recent player move flags, not a rating estimate. */
-export async function getSelfCpLossTrend(userId: string): Promise<SelfCpLossTrend | null> {
+export async function getSelfCpLossTrend(userId: string, source: SourceFilter = "all"): Promise<SelfCpLossTrend | null> {
   const rows = await prisma.flaggedMove.findMany({
-    where: { game: { userId } },
+    where: { game: { userId, ...gameSourceWhere(source) } },
     orderBy: [{ game: { lichessCreatedAt: { sort: "desc", nulls: "last" } } }, { ply: "desc" }],
     take: 600,
     select: { gameId: true, ply: true, cpLoss: true, color: true, game: { select: { playerColor: true } } },
   });
   const strongestByPosition = new Map<string, { cpLoss: number; gameId: string; ply: number }>();
   for (const row of rows) {
-    if (row.color !== row.game.playerColor) continue;
+    if (row.color !== row.game.playerColor || row.cpLoss === null) continue;
     const key = `${row.gameId}:${row.ply}`;
     const previous = strongestByPosition.get(key);
-    if (!previous || row.cpLoss > previous.cpLoss) strongestByPosition.set(key, row);
+    if (!previous || row.cpLoss > previous.cpLoss) {
+      strongestByPosition.set(key, { gameId: row.gameId, ply: row.ply, cpLoss: row.cpLoss });
+    }
   }
   // Preserve the date order from the query while deduplicating multiple flag
   // types attached to a single move.
@@ -383,13 +673,13 @@ export async function getSelfCpLossTrend(userId: string): Promise<SelfCpLossTren
  * for one of those exact game/ply positions. This avoids guessing which pattern
  * a generic resolved position was intended to represent.
  */
-export async function getPatternProgressDeltas(userId: string): Promise<PatternProgressDelta[]> {
+export async function getPatternProgressDeltas(userId: string, source: SourceFilter = "all"): Promise<PatternProgressDelta[]> {
   const profile = await prisma.weaknessProfileRow.findUnique({ where: { userId }, select: { patterns: true } });
   const patterns = (profile?.patterns ?? []) as unknown as WeaknessPattern[];
   const occurrenceKeys = [...new Set(patterns.flatMap((pattern) => pattern.occurrences.map(({ gameId }) => gameId)))];
   if (!occurrenceKeys.length) return [];
   const games = await prisma.game.findMany({
-    where: { userId, lichessGameId: { in: occurrenceKeys } },
+    where: { userId, ...gameSourceWhere(source), lichessGameId: { in: occurrenceKeys } },
     select: { id: true, lichessGameId: true, lichessCreatedAt: true },
   });
   const internalGameIds = games.map((game) => game.id);
@@ -410,7 +700,7 @@ export async function getPatternProgressDeltas(userId: string): Promise<PatternP
   const flagByPosition = new Map<string, { cpLoss: number; playedAt: Date; gameId: string; san: string; opponentUsername: string }>();
   for (const flag of occurrences) {
     const game = gameByInternalId.get(flag.gameId);
-    if (!game?.lichessCreatedAt) continue;
+    if (!game?.lichessCreatedAt || flag.cpLoss === null) continue;
     // Weakness profiles are built before persistence and keyed by Lichess IDs;
     // DB relations use internal Game IDs. Join through the external game ID.
     const key = `${game.lichessGameId}:${flag.ply}`;
@@ -471,12 +761,12 @@ export async function getPatternProgressDeltas(userId: string): Promise<PatternP
 }
 
 /** Retrospective count of this month's multi-move evaluation-loss runs. */
-export async function getAmbientPaceAggregate(userId: string, now = new Date()): Promise<AmbientPaceAggregate | null> {
+export async function getAmbientPaceAggregate(userId: string, now = new Date(), source: SourceFilter = "all"): Promise<AmbientPaceAggregate | null> {
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const rows = await prisma.flaggedMove.findMany({
     where: {
       flagType: { in: ["tilt_cascade", "evaluation_cascade"] },
-      game: { userId, lichessCreatedAt: { gte: monthStart } },
+      game: { userId, ...gameSourceWhere(source), lichessCreatedAt: { gte: monthStart } },
     },
     select: { gameId: true, gamePhase: true, game: { select: { openingName: true } } },
   });

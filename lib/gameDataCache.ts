@@ -35,14 +35,14 @@ interface CachedGameData extends GameData {
 const TTL_MS = 60 * 60 * 1000; // 1 hour
 const CACHE_VERSION = 2; // invalidate entries calculated without Lichess clock increments
 
-function cacheKey(username: string): string {
-  return `game-data:${username}`;
+function cacheKey(username: string, provider = "lichess"): string {
+  return `game-data:${provider}:${username}`;
 }
 
-export function loadCachedGameData(username: string): CachedGameData | null {
+export function loadCachedGameData(username: string, provider = "lichess"): CachedGameData | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(cacheKey(username));
+    const raw = window.localStorage.getItem(cacheKey(username, provider));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedGameData;
     if (!parsed || parsed.cacheVersion !== CACHE_VERSION || typeof parsed.fetchedAt !== "number") return null;
@@ -56,11 +56,11 @@ export function isStale(cached: Pick<CachedGameData, "fetchedAt">): boolean {
   return Date.now() - cached.fetchedAt > TTL_MS;
 }
 
-export function saveCachedGameData(username: string, data: GameData): void {
+export function saveCachedGameData(username: string, data: GameData, provider = "lichess"): void {
   if (typeof window === "undefined") return;
   try {
     const toStore: CachedGameData = { ...data, cacheVersion: CACHE_VERSION, fetchedAt: Date.now() };
-    window.localStorage.setItem(cacheKey(username), JSON.stringify(toStore));
+    window.localStorage.setItem(cacheKey(username, provider), JSON.stringify(toStore));
   } catch {
     // storage full/disabled — silently skip, matches every other cache
   }

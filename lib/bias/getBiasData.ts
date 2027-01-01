@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 import { extractMoveFeatures } from "@/lib/features/extractFeatures";
 import type { FlaggedMove } from "@/types";
 import { foldGameIntoSquareBias, type SquareBias, type SquareStats } from "./updateBiasProfile";
@@ -12,7 +13,7 @@ import {
   parseSquare,
 } from "./squareGeometry";
 
-export const MIN_PROFILE_SAMPLES = 20;
+export const MIN_PROFILE_SAMPLES = 10;
 export const MIN_SQUARE_MOVES = 5;
 export const MIN_AXIS_MOVES = 10;
 const PRIOR_STRENGTH = 5;
@@ -214,14 +215,20 @@ export function buildBiasData(
   };
 }
 
-export async function getBiasData(userId: string): Promise<BiasData> {
+export async function getBiasData(userId: string, source: SourceFilter = "all"): Promise<BiasData> {
+  const sourceWhere = gameSourceWhere(source);
+  // The persisted BiasProfile aggregate is source-agnostic ("all"); filtered
+  // views are computed live from that source's games and never overwrite it.
+  const useCache = source === "all";
   const [cachedProfile, evaluatedGameRows] = await Promise.all([
-    prisma.biasProfile.findUnique({ where: { userId } }).catch((error: unknown) => {
-      if (isMissingTable(error)) return null;
-      throw error;
-    }),
+    useCache
+      ? prisma.biasProfile.findUnique({ where: { userId } }).catch((error: unknown) => {
+          if (isMissingTable(error)) return null;
+          throw error;
+        })
+      : Promise.resolve(null),
     prisma.game.findMany({
-      where: { userId, eval: { isNot: null } },
+      where: { userId, ...sourceWhere, eval: { isNot: null } },
       select: { id: true },
       orderBy: { id: "asc" },
     }),
@@ -240,7 +247,7 @@ export async function getBiasData(userId: string): Promise<BiasData> {
   // missing or its evaluated-game snapshot is stale. Persisting this rebuild
   // prevents the Signature page from re-extracting every move on each visit.
   const games = await prisma.game.findMany({
-    where: { userId, eval: { isNot: null } },
+    where: { userId, ...sourceWhere, eval: { isNot: null } },
     select: {
       id: true,
       playerColor: true,
@@ -292,6 +299,7 @@ export async function getBiasData(userId: string): Promise<BiasData> {
   }
   const confidence = sampleSize >= 60 ? "high" : sampleSize >= 20 ? "medium" : "low";
   const builtAt = new Date();
+  if (!useCache) return buildBiasData(squareBias, sampleSize);
   await prisma.biasProfile.upsert({
     where: { userId },
     create: {

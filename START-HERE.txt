@@ -1,0 +1,20 @@
+EightSquare front end
+=====================
+
+Copy everything in this folder over your eightquare-labs folder and replace files when asked.
+Then, in that folder:
+
+    npm install
+    npm run demo        opens http://localhost:3000 with sample games
+
+What is where
+    app/            pages, layouts, fonts and the global styles
+    components/     board, 3D board, dashboard and shared parts
+    lib/ui/         colours, navigation and chart helpers
+    DESIGN.md       wireframes, flow, colours, keyboard shortcuts
+
+A few files outside those folders are included because the new screens use them
+(app/api/position, parts of lib/, package.json, the demo data).
+
+Not included: the database schema, most server routes, and the Maia models in
+public/models. Those stay as they are in your repo.

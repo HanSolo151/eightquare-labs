@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 
 interface SyncPanelProps {
   initialTotalGames: number;
@@ -69,9 +71,9 @@ export function SyncPanel({ initialTotalGames }: SyncPanelProps) {
   }
 
   return (
-    <section id="game-sync" className="space-y-2 border-y border-white/10 py-3">
+    <Card as="section" className="space-y-2 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-neutral-400">
+        <p className="text-xs text-mute">
           {busy
             ? `Syncing batch ${batchNumber} of 5 · ${synced} new`
             : skipped
@@ -80,18 +82,19 @@ export function SyncPanel({ initialTotalGames }: SyncPanelProps) {
                 ? `${totalGames.toLocaleString()} games in your archive · up to date`
                 : `${totalGames.toLocaleString()} games in your archive`}
         </p>
-        <button
-          type="button"
+        <Button
           onClick={() => void syncNow()}
           disabled={busy}
-          className="shrink-0 rounded px-2 py-1 text-xs text-emerald-200 transition hover:bg-emerald-300/10 hover:text-white disabled:cursor-wait disabled:opacity-50"
+          variant="primary"
+          disabledCursor="wait"
+          className="shrink-0"
         >
-          {busy ? "Syncing…" : "Sync Lichess"}
-        </button>
+          {busy ? "Syncing…" : "Sync game history"}
+        </Button>
       </div>
-      {busy && <p className="text-[11px] text-neutral-500" role="status">Saving each batch as it arrives; you can keep using the page.</p>}
-      {error && <p className="text-xs text-red-300" role="alert">{error}</p>}
-      {!busy && lastSyncedAt && <p className="text-[10px] text-neutral-600">Last synced {new Date(lastSyncedAt).toLocaleString()}</p>}
-    </section>
+      {busy && <p className="text-[11px] text-mute" role="status">Saving each batch as it arrives; you can keep using the page.</p>}
+      {error && <p className="text-xs text-neg" role="alert">{error}</p>}
+      {!busy && lastSyncedAt && <p className="text-[10px] text-mute">Last synced {new Date(lastSyncedAt).toLocaleString()}</p>}
+    </Card>
   );
 }

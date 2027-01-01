@@ -1,60 +1,47 @@
-type ObservedFlag = {
-  gameId: string;
-  phase: string | null;
-  cpLoss: number;
-};
+import Link from "next/link";
+
+type ObservedFlag = { gameId: string; phase: string | null; cpLoss: number | null };
 
 const PHASE_ORDER = ["opening", "middlegame", "endgame"] as const;
 
-/** Summarizes evidence already present without presenting one-off signals as stable traits. */
-export default function EarlyRead({ flags, evaluatedGames, totalGames }: {
+/** Where flagged moves cost the most, by phase. Reports only what is stored. */
+export default function EarlyRead({ flags, evaluatedGames, totalGames, recentOnly = false }: {
   flags: ObservedFlag[];
   evaluatedGames: number;
   totalGames: number;
+  /** Set when `flags` holds only the latest ones, so the caption does not claim more. */
+  recentOnly?: boolean;
 }) {
-  const phaseRows = PHASE_ORDER.map((phase) => {
-    const rows = flags.filter((flag) => flag.phase === phase && Number.isFinite(flag.cpLoss));
-    const avgCp = rows.length ? Math.round(rows.reduce((sum, row) => sum + row.cpLoss, 0) / rows.length) : 0;
-    return { phase, rows, avgCp, gameCount: new Set(rows.map((row) => row.gameId)).size };
-  }).filter((row) => row.rows.length > 0).sort((a, b) => b.avgCp - a.avgCp);
-  const leading = phaseRows[0];
-  const recurring = leading ? leading.gameCount >= 3 : false;
+  const rows = PHASE_ORDER.map((phase) => {
+    const matching = flags.filter((flag) => flag.phase === phase && flag.cpLoss !== null && Number.isFinite(flag.cpLoss));
+    const average = matching.length ? matching.reduce((sum, flag) => sum + (flag.cpLoss ?? 0), 0) / matching.length / 100 : 0;
+    return { phase, average, count: matching.length, games: new Set(matching.map((flag) => flag.gameId)).size };
+  });
+  const withFlags = rows.filter((row) => row.count > 0);
+  const worst = [...withFlags].sort((a, b) => b.average - a.average)[0];
+  const max = Math.max(...rows.map((row) => row.average), 0.01);
 
-  return <section className="border-y border-white/10 py-5">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/80">Early read · from saved analysis</p>
-        <h2 className="mt-2 text-lg font-medium">Signals to watch</h2>
-        <p className="mt-1 text-xs leading-5 text-neutral-500">A useful first read from evaluated games. These are engine flagged evaluation drops, not a complete measure of how well you played.</p>
-      </div>
-      <span className={`rounded-full border px-3 py-1 text-xs ${recurring ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-200" : "border-amber-300/25 bg-amber-300/10 text-amber-100"}`}>
-        {recurring ? "Seen across games" : "Early signal"}
-      </span>
-    </div>
-
-    {leading ? <>
-      <p className="mt-4 text-sm leading-6 text-neutral-300">
-        The largest average flagged drops are in the <span className="capitalize text-white">{leading.phase}</span>
-        {" "}({leading.avgCp} cp across {leading.rows.length} moves in {leading.gameCount} {leading.gameCount === 1 ? "game" : "games"}).
-        {" "}<span className="text-neutral-500">Coverage: {evaluatedGames} of {totalGames} games evaluated.</span>
+  return <section>
+    <h2 className="text-lg font-semibold">{worst ? `Your ${worst.phase} mistakes cost the most` : "Where you lose ground"}</h2>
+    {worst ? <>
+      <dl className="mt-4 space-y-3">
+        {rows.map((row) => <div key={row.phase} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-3 sm:grid-cols-[6.5rem_minmax(0,1fr)_auto]">
+          <dt className="text-sm capitalize">{row.count ? <Link href={`/dashboard/games?phase=${row.phase}`} className="underline decoration-line-strong underline-offset-4 hover:decoration-current">{row.phase}</Link> : row.phase}</dt>
+          <dd className="flex items-center gap-2">
+            {row.count > 0 && <span className={`h-5 rounded-sm ${row === worst ? "bg-flag" : "bg-ink/25"}`} style={{ width: `${Math.max(3, row.average / max * 74)}%` }} />}
+            <span className="notation text-sm">{row.count ? row.average.toFixed(1) : "None"}</span>
+          </dd>
+          <dd className="col-start-2 text-xs text-ink-3 sm:col-start-3 sm:text-right">{row.count ? `${row.count} ${row.count === 1 ? "move" : "moves"}, ${row.games} ${row.games === 1 ? "game" : "games"}` : ""}</dd>
+        </div>)}
+      </dl>
+      <p className="mt-4 text-xs text-ink-3">
+        Average pawns lost per flagged move, {recentOnly ? `from your latest ${flags.length} flagged moves` : `from ${evaluatedGames} analysed games of ${totalGames}`}.
+        {worst.games < 3 ? " Still an early sign; a few more games could change it." : ""}
       </p>
-      <p className="mt-2 text-xs leading-5 text-neutral-500">
-        {recurring
-          ? `This phase has appeared in ${leading.gameCount} different games. Treat it as a recurring area to review, not a complete verdict on your play.`
-          : `So far this is based on ${leading.gameCount} ${leading.gameCount === 1 ? "game" : "games"}. More evaluated games may change which phase stands out.`}
-      </p>
-      {phaseRows.length > 1 && <ul className="mt-4 divide-y divide-white/10 border-t border-white/10">
-        {phaseRows.slice(1).map((row) => <li key={row.phase} className="flex items-center justify-between gap-4 py-3 text-xs">
-          <span className="capitalize text-neutral-300">{row.phase}</span>
-          <span className="text-neutral-500">{row.avgCp} cp average · {row.rows.length} flagged {row.rows.length === 1 ? "move" : "moves"} in {row.gameCount} {row.gameCount === 1 ? "game" : "games"}</span>
-        </li>)}
-      </ul>}
-    </> : <p className="mt-5 rounded-lg border border-dashed border-white/10 px-4 py-5 text-xs leading-5 text-neutral-500">
+    </> : <p className="mt-2 text-sm text-ink-2">
       {evaluatedGames > 0
-        ? `${evaluatedGames} ${evaluatedGames === 1 ? "game has" : "games have"} been evaluated, but no significant flagged drops are stored. That is a positive result; it does not mean there is no room to improve.`
-        : totalGames > 0
-          ? `${totalGames} games are synced. Their evaluations are still needed before phase level signals can be summarized.`
-          : "Sync a game and let its evaluation finish to build your first evidence based read."}
+        ? `No big evaluation drops in ${evaluatedGames} analysed ${evaluatedGames === 1 ? "game" : "games"}.`
+        : totalGames > 0 ? `${totalGames} games are synced and waiting for analysis.` : "Sync your games to see which phase costs you most."}
     </p>}
   </section>;
 }

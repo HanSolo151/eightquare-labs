@@ -3,6 +3,9 @@
 import { useState } from "react";
 import type { FlaggedMove, PivotMoveAttribution } from "@/types";
 import { OpponentPanel } from "./opponentPanel";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import Pill from "@/components/ui/Pill";
 
 function pivotRankLabel(pivot: PivotMoveAttribution): string {
   if (pivot.wasTopEngineChoice) return "Engine's top choice";
@@ -24,12 +27,12 @@ function formatSentence(flag: FlaggedMove): string {
 }
 
 const FLAG_TYPE_LABEL: Record<FlaggedMove["flagType"], string> = {
-  decision_error: "Unrecovered evaluation loss",
-  evaluation_cascade: "Multi-move evaluation loss",
-  collapse: "Fast-move collapse",
-  pattern_repeat: "Recurring weakness",
-  tilt_cascade: "Multi-move evaluation loss",
-  time_paradox: "Slow-move blunder",
+  decision_error: "A stronger move was available",
+  evaluation_cascade: "The position shifted over several moves",
+  collapse: "A fast sequence changed the position",
+  pattern_repeat: "A pattern to revisit",
+  tilt_cascade: "The position shifted over several moves",
+  time_paradox: "A long think before the position shifted",
 };
 
 export default function VerdictCard({
@@ -58,71 +61,91 @@ export default function VerdictCard({
   const [expanded, setExpanded] = useState(false);
   const [pivotExpanded, setPivotExpanded] = useState(false);
 
+  const stripe =
+    flag.severity === "high"
+      ? "border-l-flag"
+      : flag.severity === "medium"
+        ? "border-l-warn"
+        : "border-l-steel";
+
   return (
-    <div style={{ border: "1px solid #333", borderRadius: 6, padding: "8px 10px", marginBottom: 8 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <strong>{flag.moveNumber}. {flag.san} · {FLAG_TYPE_LABEL[flag.flagType]}</strong>
-        <span style={{ fontSize: 12 }}>{SEVERITY_LABEL[flag.severity]}</span>
+    <Card variant="default" className={`mb-3 border-l-[3px] p-3.5 ${stripe}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold leading-snug text-ink">
+            <span className="notation">{flag.moveNumber}. {flag.san}</span>
+            <span className="ml-1.5 font-normal text-ink-2">· {FLAG_TYPE_LABEL[flag.flagType]}</span>
+          </p>
+          {opponentLabel && <p className="mt-0.5 text-[11px] text-ink-3">{opponentLabel}</p>}
+        </div>
+        <Pill variant={flag.severity === "high" ? "negative" : flag.severity === "medium" ? "primary" : "info"} className="shrink-0">
+          {SEVERITY_LABEL[flag.severity]}
+        </Pill>
       </div>
 
-      {opponentLabel && <div style={{ fontSize: 12, opacity: 0.8 }}>{opponentLabel}</div>}
-      <div style={{ fontSize: 13, margin: "6px 0" }}>{formatSentence(flag)}</div>
-      <div style={{ fontSize: 12, opacity: 0.8 }}>
-        {flag.evalConfidence === "mate_only" || flag.evalConfidence === "degraded_mate_only" ? "Forced-mate evaluation change" : `Eval loss: ${(flag.cpLoss / 100).toFixed(1)} pawns`}
-        {(flag.evalConfidence === "degraded" || flag.evalConfidence === "degraded_mate_only") && <> · lower-depth estimate; review with caution</>}
-        {flag.timeSpentSec > 0 && <> · played in {flag.timeSpentSec.toFixed(1)}s</>}
-      </div>
+      <p className="mt-2 text-xs leading-5 text-ink-2">{formatSentence(flag)}</p>
+      <p className="mt-2 text-[11px] text-ink-3">
+        {flag.cpLoss === null
+          ? "Engine line: forced mate"
+          : <><span className="notation font-semibold text-flag">−{(flag.cpLoss / 100).toFixed(1)}</span> pawns</>}
+        {(flag.evalConfidence === "degraded" || flag.evalConfidence === "degraded_mate_only") && <> · lower-depth estimate</>}
+        {flag.timeSpentSec > 0 && <> · <span className="notation">{flag.timeSpentSec.toFixed(1)}s</span> think</>}
+      </p>
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" onClick={onJump}>Jump to move</button>
-        <button type="button" onClick={onDismiss}>Dismiss</button>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
         {onReplay && (
-          <button type="button" onClick={onReplay}>Replay from here</button>
+          <Button type="button" variant="primary" size="sm" onClick={onReplay}>Replay</Button>
         )}
+        <Button type="button" variant="secondary" size="sm" onClick={onJump}>Jump</Button>
         {opponentUsername && (
-          <button type="button" onClick={() => setExpanded((v) => !v)}>
-            {expanded ? "Hide opponent profile" : "Show opponent profile"}
-          </button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)}>
+            {expanded ? "Hide opponent" : "Opponent"}
+          </Button>
         )}
         {onLoadPivot && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setPivotExpanded((v) => !v);
               if (!pivotMove) onLoadPivot();
             }}
           >
-            {pivotExpanded ? "Hide pivot analysis" : "Show pivot analysis"}
-          </button>
+            {pivotExpanded ? "Hide pivot" : "Pivot"}
+          </Button>
         )}
+        <Button type="button" variant="ghost" size="sm" className="ml-auto text-ink-3" onClick={onDismiss}>Hide</Button>
       </div>
 
       {expanded && opponentUsername && (
-        <OpponentPanel opponentUsername={opponentUsername} userId={authenticatedUserId} />
+        <div className="mt-3 border-t border-line pt-3">
+          <OpponentPanel opponentUsername={opponentUsername} userId={authenticatedUserId} />
+        </div>
       )}
 
       {pivotExpanded && (
-        <div style={{ fontSize: 12, opacity: 0.85, marginTop: 6, paddingTop: 6, borderTop: "1px solid #333" }}>
+        <div className="mt-3 space-y-1 rounded-lg border border-line bg-well/60 px-3 py-2.5 text-xs text-ink-2">
           {pivotMove === undefined || pivotMove === null ? (
-            <div>{pivotLoading ? "Loading pivot analysis…" : "Pivot analysis unavailable for this flag."}</div>
+            <p className="text-ink-3">{pivotLoading ? "Loading pivot analysis…" : "Pivot analysis unavailable for this flag."}</p>
           ) : (
             <>
-              <div>
-                Pivot: {pivotMove.san} (move {Math.floor(pivotMove.ply / 2) + 1})
-              </div>
-              <div>{pivotRankLabel(pivotMove)}</div>
+              <p className="font-medium text-ink">
+                Pivot: <span className="notation">{pivotMove.san}</span> (move {Math.floor(pivotMove.ply / 2) + 1})
+              </p>
+              <p>{pivotRankLabel(pivotMove)}</p>
               {pivotMove.wasInTopN && !pivotMove.wasTopEngineChoice && (
-                <div>Eval gap to engine&apos;s best: {(pivotMove.evalShiftCp / 100).toFixed(2)} pawns</div>
+                <p>Eval gap to engine&apos;s best: <span className="notation font-semibold">{(pivotMove.evalShiftCp / 100).toFixed(2)}</span> pawns</p>
               )}
-              <div>
+              <p>
                 Position complexity {pivotMove.complexityDelta >= 0 ? "increased" : "decreased"} by{" "}
-                {Math.abs(pivotMove.complexityDelta)}{" "}
+                <span className="notation font-semibold">{Math.abs(pivotMove.complexityDelta)}</span>{" "}
                 {Math.abs(pivotMove.complexityDelta) === 1 ? "reply" : "replies"} after this move
-              </div>
+              </p>
             </>
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 }

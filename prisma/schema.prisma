@@ -17,8 +17,11 @@ datasource db {
 
 model User {
   id                String    @id @default(cuid())
-  lichessId         String    @unique // Lichess account id — stable, unlike username
-  username          String // Lichess username — display only, can change
+  email             String?   @unique // Primary durable identity (Google/Email sign-in)
+  lichessId         String?   @unique // Legacy Lichess account id — stable, unlike username
+  username          String // Display username (Lichess legacy or account name)
+  chessComUsername  String? // Legacy; superseded by ChessAccount rows
+  historyProviders  String   @default("lichess")
   plan              String    @default("free")
   accessToken       String? // AES-GCM encrypted; derived key requires stable AUTH_SECRET
   refreshToken      String? // AES-GCM encrypted; derived key requires stable AUTH_SECRET
@@ -26,15 +29,57 @@ model User {
   lastSyncedAt      DateTime?
   lastGameCreatedAt DateTime? // watermark for incremental sync
   historyBackfillComplete Boolean @default(false)
+  chessComLastSyncedAt DateTime?
+  chessComBackfillComplete Boolean @default(false)
+  chessComBackfillCursor String?
   createdAt         DateTime  @default(now())
 
   games                  Game[]
+  chessAccounts          ChessAccount[]
   profile                PlayerProfile?
   weaknessProfile        WeaknessProfileRow?
   biasProfile            BiasProfile?
   dailyPuzzleStates      DailyPuzzleState[]
   resolvedSparPositions  ResolvedSparPosition[]
   vanityEvaluationJobs   VanityEvaluationJob[]
+  gameContinuations      GameContinuation[]
+  sparAttempts           SparAttempt[]
+  styleSnapshots         StyleSnapshot[]
+}
+
+// Bound chess-platform identities. A User signs in once (Google/Email) and
+// links Lichess via OAuth and/or Chess.com via profile challenge verification.
+// Lichess OAuth tokens live here (encrypted); Chess.com needs no token.
+model ChessAccount {
+  id              String    @id @default(cuid())
+  userId          String
+  provider        String    // "lichess" | "chesscom"
+  platformId      String    // stable Lichess ID or lowercase Chess.com username
+  username        String    // display username
+  accessTokenEnc  String?   // AES-GCM encrypted token (Lichess)
+  refreshTokenEnc String?
+  isVerified      Boolean   @default(false)
+  syncWatermark   DateTime?
+  backfillComplete Boolean  @default(false)
+  backfillCursor  String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, platformId]) // Prevent two users from claiming the same chess account
+  @@unique([userId, provider])     // Max 1 Lichess and 1 Chess.com account per user
+}
+
+model EmailLoginToken {
+  id        String    @id @default(cuid())
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
 }
 
 // --- Games --------------------------------------------------------------
@@ -42,6 +87,7 @@ model User {
 model Game {
   id            String @id @default(cuid()) // Internal database identity
   lichessGameId String // External game id; unique per account because games can be shared
+  source         String @default("lichess")
   userId        String
   user          User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -64,6 +110,8 @@ model Game {
   flags                 FlaggedMove[]
   resolvedSparPositions ResolvedSparPosition[]
   vanityEvaluationJob   VanityEvaluationJob?
+  continuations         GameContinuation[]
+  sparAttempts          SparAttempt[]
 
   createdAt DateTime @default(now())
 
@@ -98,7 +146,9 @@ model FlaggedMove {
   clockRemainingSec Float
   gamePhase         String
 
-  cpLoss               Float
+  cpLoss               Float?
+  mateBefore           Int?
+  mateAfter            Int?
   causality            Json
   matchedWeaknessId    String?
   styleDeviationScore  Float
@@ -109,6 +159,7 @@ model FlaggedMove {
 
   pivotMove      Json?
   cascadeMeta    Json?
+  findability    Json?
   evalConfidence String
 
   explanation String
@@ -157,6 +208,23 @@ model BiasProfile {
   builtAt          DateTime @default(now())
 }
 
+// Periodic rolling-window aggregates powering the drift timeline and the
+// "then vs now" heatmap. Written at most weekly per user.
+model StyleSnapshot {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  takenAt    DateTime @default(now())
+  /// Per-phase mean style vectors over the snapshot window: { opening: StyleVector, ... }
+  vectors    Json     @default("{}")
+  /// SquareStats map folded over the window's games — same shape as BiasProfile.squareBias.
+  squareBias Json     @default("{}")
+  gameCount  Int      @default(0)
+  flagCount  Int      @default(0)
+
+  @@index([userId, takenAt])
+}
+
 // Keyed by the stable game + ply pair because FlaggedMove rows are replaced
 // on re-evaluation. Progress therefore survives analysis refreshes.
 model DailyPuzzleState {
@@ -187,6 +255,45 @@ model ResolvedSparPosition {
   resolvedAt DateTime @default(now())
 
   @@unique([userId, gameId, ply])
+  @@index([userId])
+  @@index([gameId])
+}
+
+// A generated "what happens next" continuation, synced across devices.
+// Keyed by game + ply like ResolvedSparPosition so revisiting a position
+// reuses the same lines; IndexedDB remains the offline read cache.
+model GameContinuation {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId      String
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  ply         Int
+  startingFen String
+  userRating  Int?
+  lines       Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, gameId, ply])
+  @@index([userId])
+}
+
+// One row per finished spar — win, draw, or loss — with enough context to
+// tell "found it clean" apart from "needed the hint" or "got mated".
+// ResolvedSparPosition stays the resolved-set; this is the attempt log.
+model SparAttempt {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId     String
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  ply        Int
+  outcome    String   // win | draw | loss
+  plies      Int      @default(0)
+  usedAssist Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
   @@index([userId])
   @@index([gameId])
 }

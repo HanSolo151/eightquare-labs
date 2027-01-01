@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 export interface RivalryCard {
   opponentUsername: string;
@@ -9,8 +10,8 @@ export interface RivalryCard {
 }
 
 /** Only opponents this signed-in user has personally lost to more than once. */
-export async function getRivalriesList(userId: string): Promise<RivalryCard[]> {
-  const games = await prisma.game.findMany({ where: { userId }, select: { opponentUsername: true, result: true } });
+export async function getRivalriesList(userId: string, source: SourceFilter = "all"): Promise<RivalryCard[]> {
+  const games = await prisma.game.findMany({ where: { userId, ...gameSourceWhere(source) }, select: { opponentUsername: true, result: true } });
   const byOpponent = new Map<string, { opponentUsername: string; wins: number; losses: number; draws: number }>();
   for (const game of games) {
     const opponentUsername = game.opponentUsername.trim();

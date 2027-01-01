@@ -63,6 +63,13 @@ function getSession(modelPath: string): Promise<ort.InferenceSession> {
     sessionPromise = ort.InferenceSession.create(modelPath, {
       executionProviders: ["wasm"],
     });
+    // A rejected session promise must not be cached: otherwise one transient
+    // failure (WASM init, fetch, session mismatch) poisons every later infer.
+    sessionPromise.catch(() => {
+      if (sessionPromises.get(modelPath) === sessionPromise) {
+        sessionPromises.delete(modelPath);
+      }
+    });
     sessionPromises.set(modelPath, sessionPromise);
   }
   return sessionPromise;
@@ -339,8 +346,14 @@ async function matchPrototype(request: MatchRequest): Promise<WorkerResponse> {
   };
 }
 
-self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
-  const request = event.data;
+// An ONNX session throws if a second run starts before the first one ends, for
+// example when a player moves while the model is still warming up.
+let queue: Promise<void> = Promise.resolve();
+self.onmessage = (event: MessageEvent<WorkerRequest>) => {
+  queue = queue.then(() => handleRequest(event.data));
+};
+
+async function handleRequest(request: WorkerRequest): Promise<void> {
   try {
     const response = request.type === "infer"
       ? await infer(request)
@@ -354,7 +367,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       error: error instanceof Error ? error.message : String(error),
     });
   }
-};
+}
 
 // Minimal float32 -> IEEE 754 float16 bit converter.
 function float32ArrayToFloat16Bits(arr: Float32Array): Uint16Array {

@@ -2,12 +2,13 @@ import { Chess } from "chess.js";
 import { prisma } from "@/lib/prisma";
 import { parseSquare } from "@/lib/bias/squareGeometry";
 import type { SquareBias } from "@/lib/bias/updateBiasProfile";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 /** Builds a flagged-destination distribution for this matchup. Unflagged
  * moves and per-move clock data are not persisted, so this is not a rate. */
-export async function getOpponentSquareBias(userId: string, opponentUsername: string): Promise<{ squareBias: SquareBias; sampleSize: number }> {
+export async function getOpponentSquareBias(userId: string, opponentUsername: string, source: SourceFilter = "all"): Promise<{ squareBias: SquareBias; sampleSize: number }> {
   const games = await prisma.game.findMany({
-    where: { userId, opponentUsername: { equals: opponentUsername, mode: "insensitive" } },
+    where: { userId, ...gameSourceWhere(source), opponentUsername: { equals: opponentUsername, mode: "insensitive" } },
     select: {
       moves: true, playerColor: true,
       flags: { select: { ply: true, cpLoss: true, flagType: true, color: true } },
@@ -39,7 +40,8 @@ export async function getOpponentSquareBias(userId: string, opponentUsername: st
       };
       // Each source ply contributes once even when multiple flag types overlap.
       square.flaggedCount++;
-      square.totalCpLoss += Math.max(...flags.map((flag) => flag.cpLoss));
+      const cpLosses = flags.flatMap((flag) => flag.cpLoss === null ? [] : [flag.cpLoss]);
+      square.totalCpLoss += cpLosses.length ? Math.max(...cpLosses) : 0;
       for (const flag of flags) square.flagTypeCounts[flag.flagType] = (square.flagTypeCounts[flag.flagType] ?? 0) + 1;
       sampleSize++;
     }

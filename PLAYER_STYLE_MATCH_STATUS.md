@@ -4,9 +4,9 @@ Updated: 2026-10-24
 
 ## Current build
 
-The dashboard has a **Wins** tab. It lists the signed-in user's saved wins; selecting an evaluated win computes the player's phase vectors and nearest bigshot matches in the browser. The client shows opening, middlegame, endgame, an overall nearest-style result, phase descriptions, and estimated move quality by phase. Where clock data and a complete saved evaluation exist, it compares evaluated moves made with low remaining time against moves made with more time.
+The dashboard has a **Style Match** tab. It lists the signed-in user's saved winning games; selecting an evaluated game computes the player's phase vectors and nearest bigshot matches in the browser. The client shows opening, middlegame, endgame, an overall nearest-style result, phase descriptions, and estimated move quality by phase. Where clock data and a complete saved evaluation exist, it compares evaluated moves made with low remaining time against moves made with more time.
 
-Only the authenticated user's wins and their saved evaluations are passed to the client. The server supplies the compact 30-player profile vectors and calibration. Style matching runs on demand in the client and does not write a match result to the database. The existing game-evaluation queue still computes and stores Stockfish evaluations and coaching flags for newly imported rated wins; the Wins tab reuses those saved evaluations. Older wins without complete evaluations show a clear unavailable state.
+Only the authenticated user's winning games and their saved evaluations are passed to the client. The server supplies the compact 30-player profile vectors and calibration. Style matching runs on demand in the client and does not write a match result to the database. The existing game-evaluation queue still computes and stores Stockfish evaluations and coaching flags for newly imported rated wins; Style Match reuses those saved evaluations. Older wins without complete evaluations show a clear unavailable state.
 
 Time-pressure text is an estimate from remaining clock and engine evaluation change for that move. It is shown only when enough evaluated, clock-tagged moves exist. Results describe the selected win, not durable playing strength. The phase comparison is broad resemblance, not an identical line claim.
 
@@ -23,7 +23,7 @@ The email feature has been removed from the source app: delivery code, preferenc
 ## Implementation references
 
 - `app/dashboard/wins/page.tsx` — authenticated, paginated win list and compact profile data.
-- `components/dashboard/WinsAnalysis.tsx` — browser-side vector computation, matching, phase descriptions, and clock/evaluation summaries.
+- `components/dashboard/StyleMatchAnalysis.tsx` — browser-side vector computation, matching, phase descriptions, and clock/evaluation summaries.
 - `lib/matching/computeGameVector.ts` — shared five-dimensional vector computation.
 - `config/bigshots.json` — active 30-player corpus roster.
 - `prisma/migrations/20261024130000_remove_player_match_email/migration.sql` — pending legacy table cleanup.

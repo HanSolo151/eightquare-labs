@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getBiasData, type BiasData } from "@/lib/bias/getBiasData";
+import { getGhostHeatmapDelta, type GhostHeatmapDelta } from "@/lib/style/snapshots";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 import type { GamePhase, WeaknessPattern } from "@/types";
 
 // Step 4/6: Screen 3 (Patterns). Like getDashboardData, this only reads
@@ -13,7 +15,7 @@ import type { GamePhase, WeaknessPattern } from "@/types";
 
 // Thresholds currently affecting this page:
 // - MIN_GAMES_FOR_OPENING (2 games): opening rate eligibility.
-// - MIN_PROFILE_SAMPLES (20 flagged moves): spatial-bias panel eligibility.
+// - MIN_PROFILE_SAMPLES (10 flagged moves): spatial-bias panel eligibility.
 // - MIN_SQUARE_MOVES (5 moves per square): square intensity visibility.
 // - MIN_AXIS_MOVES (10 moves per aggregate): rank/file/diagonal visibility.
 // - MAX_OPENINGS_RETURNED (10) and MAX_WEAKNESS_PATTERNS_RETURNED (8): display limits.
@@ -46,7 +48,7 @@ export interface PatternsOpening {
 }
 
 export function openingDrilldownHref(eco: string | null): string | null {
-  return eco ? `/dashboard/openings/${encodeURIComponent(eco)}` : null;
+  return eco ? `/dashboard/practice/openings/${encodeURIComponent(eco)}` : null;
 }
 
 export type PatternsHeatmap = Record<GamePhase, Record<Severity, number>>;
@@ -100,17 +102,19 @@ export interface PatternsData {
   heatmap: PatternsHeatmap;
   weaknessPatterns: PatternsWeaknessPattern[];
   bias: PatternsBias;
+  ghost: GhostHeatmapDelta | null;
   meta: { gamesEvaluated: number; gamesFetched: number; confidence: string };
 }
 
-export async function getPatternsData(userId: string): Promise<PatternsData> {
-  const [games, flags, weaknessRow, bias] = await Promise.all([
+export async function getPatternsData(userId: string, source: SourceFilter = "all"): Promise<PatternsData> {
+  const sourceWhere = gameSourceWhere(source);
+  const [games, flags, weaknessRow, bias, ghost] = await Promise.all([
     prisma.game.findMany({
-      where: { userId },
+      where: { userId, ...sourceWhere },
       select: { id: true, openingName: true, openingEco: true },
     }),
     prisma.flaggedMove.findMany({
-      where: { game: { userId } },
+      where: { game: { userId, ...sourceWhere } },
       select: {
         gameId: true,
         gamePhase: true,
@@ -120,7 +124,8 @@ export async function getPatternsData(userId: string): Promise<PatternsData> {
       },
     }),
     prisma.weaknessProfileRow.findUnique({ where: { userId } }),
-    getBiasData(userId),
+    getBiasData(userId, source),
+    source === "all" ? getGhostHeatmapDelta(userId) : Promise.resolve(null),
   ]);
 
   // --- Openings ranked by blunder rate ---------------------------------
@@ -142,7 +147,7 @@ export async function getPatternsData(userId: string): Promise<PatternsData> {
   }
   for (const flag of flags) {
     const name = flag.game.openingName;
-    if (!name) continue;
+    if (!name || flag.cpLoss === null) continue;
     const agg = openingAgg.get(name);
     if (!agg) continue; // shouldn't happen — flag's game wasn't in `games`
     agg.flagCount += 1;
@@ -183,6 +188,10 @@ export async function getPatternsData(userId: string): Promise<PatternsData> {
   const patterns: WeaknessPattern[] = weaknessRow
     ? (weaknessRow.patterns as unknown as WeaknessPattern[])
     : [];
+  // Scope persisted weakness-pattern occurrences to the selected source:
+  // the aggregate row is global, so occurrences pointing at games outside
+  // the filter are dropped here.
+  const scopedGameIds = new Set(games.map((game) => game.id));
   const weaknessPatterns: PatternsWeaknessPattern[] = [...patterns]
     // Older rows contain only phase buckets (opening/middlegame/endgame).
     // A phase is not a weakness motif, so keep those legacy claims off the
@@ -190,6 +199,11 @@ export async function getPatternsData(userId: string): Promise<PatternsData> {
     .filter((pattern) => Array.isArray(pattern.tags) && pattern.tags.some((tag) =>
       tag !== "opening" && tag !== "middlegame" && tag !== "endgame"
     ))
+    .map((pattern) => ({
+      ...pattern,
+      occurrences: pattern.occurrences.filter((occurrence) => scopedGameIds.has(occurrence.gameId)),
+    }))
+    .filter((pattern) => pattern.occurrences.length > 0)
     .sort((a, b) => b.occurrences.length - a.occurrences.length)
     .slice(0, MAX_WEAKNESS_PATTERNS_RETURNED)
     .map((pattern) => ({
@@ -209,6 +223,7 @@ export async function getPatternsData(userId: string): Promise<PatternsData> {
     heatmap,
     weaknessPatterns,
     bias,
+    ghost,
     meta: {
       gamesEvaluated: weaknessRow?.gamesEvaluated ?? 0,
       gamesFetched: weaknessRow?.gamesFetched ?? 0,

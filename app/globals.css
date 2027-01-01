@@ -1,38 +1,220 @@
 @import "tailwindcss";
 
+/* A tournament table: instrument-grey room, vinyl board, green baize.
+   Red belongs to the clock flag. It marks a flagged or lost position and
+   nothing else, so it always means the same thing. */
+/* Room for two columns: any wide window, or a phone held sideways. */
+@custom-variant wide {
+  @media (min-width: 64rem) { @slot; }
+  @media (orientation: landscape) and (max-height: 30rem) and (min-width: 40rem) and (max-width: 63.99rem) { @slot; }
+}
+@custom-variant short { @media (max-height: 30rem) { @slot; } }
+
+/* Everything is sized in rem, so big desktop displays scale the whole app up
+   instead of leaving it small in the middle. Browser text size still applies. */
+html { font-size: clamp(100%, 0.5rem + 0.47vw, 175%); -webkit-text-size-adjust: 100%; overflow-x: clip; }
+body { overflow-x: clip; }
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --paper: #e9ecea;
+  --sheet: #fafbfa;
+  --well: #dfe3e0;
+  --ink: #151a17;
+  --ink-2: #434b46;
+  --ink-3: #525b55;
+  --line: rgb(21 26 23 / 0.13);
+  --line-strong: rgb(21 26 23 / 0.42);
+  --baize: #1d5c45;
+  --baize-hover: #174a38;
+  --on-baize: #ffffff;
+  --baize-wash: #d8e6de;
+  --flag: #c22d1b;
+  --flag-wash: #f6dfda;
+  --warn: #855200;
+  --warn-wash: #f4e6cb;
+  --steel: #25608f;
+  --steel-wash: #dbe7f1;
+  --plum: #7d3b8c;
+  --plum-wash: #eee0f1;
+  --scrim: rgb(21 26 23 / 0.55);
+  --lift: 0 1px 2px rgb(21 26 23 / 0.08), 0 16px 48px rgb(21 26 23 / 0.2);
+  --card-lift: 0 1px 2px rgb(21 26 23 / 0.05), 0 12px 32px -20px rgb(21 26 23 / 0.28);
+  --board-light: #edeedd;
+  --board-dark: #6c967d;
+  --board-last: rgb(231 190 58 / 0.5);
+  --heat-base-light: #eef0ea;
+  --heat-base-dark: #dce2dc;
+  --heat-tint: 194 45 27;
+  --heat-cool: 37 96 143;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #121614;
+  --sheet: #1a1f1c;
+  --well: #0d100f;
+  --ink: #edf1ee;
+  --ink-2: #b9c2bc;
+  --ink-3: #9aa39c;
+  --line: rgb(237 241 238 / 0.12);
+  --line-strong: rgb(237 241 238 / 0.4);
+  --baize: #7cc4a1;
+  --baize-hover: #93d3b3;
+  --on-baize: #0c1a13;
+  --baize-wash: #203a2e;
+  --flag: #ff8672;
+  --flag-wash: #42221c;
+  --warn: #e6b45c;
+  --warn-wash: #3a2d15;
+  --steel: #8bbce3;
+  --steel-wash: #1c2f3e;
+  --plum: #d6a3e2;
+  --plum-wash: #39243f;
+  --scrim: rgb(4 6 5 / 0.74);
+  --lift: 0 0 0 1px rgb(237 241 238 / 0.1), 0 20px 60px rgb(0 0 0 / 0.5);
+  --card-lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 36px -20px rgb(0 0 0 / 0.7);
+  --board-light: #d3d8c6;
+  --board-dark: #567f68;
+  --heat-base-light: #232a26;
+  --heat-base-dark: #191f1c;
+  --heat-tint: 255 110 89;
+  --heat-cool: 112 170 218;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-well: var(--well);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-baize: var(--baize);
+  --color-baize-hover: var(--baize-hover);
+  --color-on-baize: var(--on-baize);
+  --color-baize-wash: var(--baize-wash);
+  --color-flag: var(--flag);
+  --color-flag-wash: var(--flag-wash);
+  --color-warn: var(--warn);
+  --color-warn-wash: var(--warn-wash);
+  --color-steel: var(--steel);
+  --color-steel-wash: var(--steel-wash);
+  --color-plum: var(--plum);
+  --color-plum-wash: var(--plum-wash);
+  --color-scrim: var(--scrim);
+  /* Legacy token names kept for the original dashboard layout; they resolve
+     to the new paper/baize palette. */
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: var(--sheet);
+  --color-panel: var(--well);
+  --color-mute: var(--ink-3);
+  --color-faint: var(--ink-3);
+  --color-gold: var(--baize);
+  --color-gold-ink: var(--baize);
+  --color-gold-soft: var(--baize-wash);
+  --color-pos: var(--baize);
+  --color-neg: var(--flag);
+  --color-info: var(--steel);
+  --color-accent2: var(--plum);
+  --font-display: var(--font-archivo), "Helvetica Neue", Helvetica, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --shadow-lift: var(--lift);
+  --shadow-card: var(--card-lift);
+  --font-sans: var(--font-archivo), "Helvetica Neue", Helvetica, sans-serif;
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.125rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45rem;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 
-/* "math-grid" theme — dark, monospace, graph-paper background. Shared by
-   all three dashboard screens via app/dashboard/layout.tsx. */
-.bg-math-grid {
-  background-color: #000000;
-  background-image:
-    repeating-linear-gradient(to right, rgba(255, 255, 255, 0.06) 0, rgba(255, 255, 255, 0.06) 1px, transparent 1px, transparent 32px),
-    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 0, rgba(255, 255, 255, 0.06) 1px, transparent 1px, transparent 32px);
-  background-size: 32px 32px;
+/* Grid children may shrink, so long names wrap instead of widening the page. */
+@layer base { .grid > * { min-width: 0; } }
+
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+button:not(:disabled), select, summary, label:has(input) { cursor: pointer; }
+input[type="checkbox"] { accent-color: var(--baize); width: 1rem; height: 1rem; flex-shrink: 0; }
+::selection { background: var(--baize); color: var(--on-baize); }
+:focus-visible { outline: 2px solid var(--baize); outline-offset: 2px; }
+
+/* Moves, squares and scores: the narrow cut of the same face, figures aligned
+   like a scoresheet column. */
+.notation {
+  font-stretch: 84%;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.field { display: block; width: 100%; min-height: 2.75rem; border: 1px solid var(--line-strong); border-radius: 0.375rem; background: var(--sheet); padding: 0.5rem 0.75rem; color: var(--ink); font-size: 1rem; }
+
+.title { font-size: clamp(1.75rem, 1.35rem + 1.4vw, 2.5rem); line-height: 1.08; font-weight: 640; font-stretch: 94%; letter-spacing: -0.022em; overflow-wrap: anywhere; }
+@media (max-height: 30rem) { .title { font-size: 1.5rem; } }
+
+/* --- Board ------------------------------------------------------------- */
+.cg-wrap cg-board {
+  background-color: var(--board-light);
+  background-image: conic-gradient(var(--board-dark) 25%, transparent 0 50%, var(--board-dark) 0 75%, transparent 0);
+  background-size: 25% 25%;
+}
+.cg-wrap cg-board square.last-move { background: var(--board-last); }
+.cg-wrap cg-board square.selected { background: rgb(29 92 69 / 0.55); }
+.cg-wrap cg-board square.move-dest { background: radial-gradient(circle, rgb(21 26 23 / 0.3) 17%, transparent 18%); }
+.cg-wrap cg-board square.oc.move-dest { background: radial-gradient(circle, transparent 60%, rgb(21 26 23 / 0.3) 61%); }
+.cg-wrap cg-board square.move-dest:hover { background: rgb(29 92 69 / 0.45); }
+.cg-wrap cg-board square.check { background: radial-gradient(circle, #d2311f 0%, rgb(210 49 31 / 0.6) 45%, transparent 85%); }
+
+/* Intentional inner scrollers (tab rails, wide tables) keep scrolling but
+   never show a scrollbar — lateral movement should feel like panning, not a
+   broken layout. */
+.scroll-x { overflow-x: auto; scrollbar-width: none; }
+.scroll-x::-webkit-scrollbar { display: none; }
+
+/* Range input laid over a game strip: the strip is the track. */
+.scrub { appearance: none; background: transparent; cursor: ew-resize; touch-action: pan-y; }
+.scrub::-webkit-slider-runnable-track { height: 100%; }
+.scrub::-webkit-slider-thumb { appearance: none; width: 2px; height: 100%; }
+.scrub::-moz-range-thumb { width: 2px; height: 100%; border: 0; background: transparent; }
+
+/* Boards fill their column but never grow taller than the window. */
+.board-fit { width: 100%; max-width: max(16rem, calc(100dvh - var(--board-room, 13rem))); margin-inline: auto; }
+@media (max-height: 30rem) { .board-fit { --board-room: 7.5rem; } }
+/* Beside other content a board lines up with the page edge. */
+@variant wide { .board-fit { margin-inline: 0; } }
+.board-box { container-type: inline-size; }
+@container (max-width: 15rem) { .board-coordinates { display: none; } }
+
+/* An empty board while the real one is on its way. */
+.board-blank { background: conic-gradient(var(--board-dark) 25%, var(--board-light) 0 50%, var(--board-dark) 0 75%, var(--board-light) 0) 0 0 / 25% 25%; opacity: 0.45; }
+
+/* --- Moving between pages ---------------------------------------------- */
+@keyframes vt-in { from { opacity: 0; } }
+@keyframes vt-out { to { opacity: 0; } }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(.page-out) { animation: vt-out 90ms ease-out both; }
+::view-transition-new(.page-in) { animation: vt-in 180ms ease-out 60ms both; }
+::view-transition-group(.board-move) { animation-duration: 420ms; animation-timing-function: var(--ease-out); z-index: 2; }
+::view-transition-old(.board-move), ::view-transition-new(.board-move) { height: 100%; width: 100%; object-fit: cover; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .press { transition: background-color 120ms, border-color 120ms, color 120ms, transform 120ms var(--ease-out); }
+  .press:active:not(:disabled) { transform: scale(0.975); }
 }
 
 @media print {
@@ -46,14 +228,14 @@ body {
     inset: 0 !important;
     overflow: visible !important;
     padding: 0 !important;
-    background: #fff !important;
+    background: var(--sheet) !important;
   }
   .ghost-share-overlay > section {
     max-width: none !important;
     margin: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
-    background: #10100f !important;
+    background: var(--sheet) !important;
     box-shadow: none !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
@@ -63,14 +245,14 @@ body {
     inset: 0 !important;
     overflow: visible !important;
     padding: 0 !important;
-    background: #fff !important;
+    background: var(--sheet) !important;
   }
   .signature-share-overlay > section {
     max-width: none !important;
     margin: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
-    background: #10100f !important;
+    background: var(--sheet) !important;
     box-shadow: none !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
@@ -83,4 +265,51 @@ body {
   .ghost-compare-lines { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .ghost-autopsy-card { break-inside: avoid; }
   .signature-share-card { break-inside: avoid; }
+}
+
+/* --- Legacy dashboard helpers (original layout) ------------------------- */
+
+/* Dashboard ground — quiet tournament-room paper with a soft baize top wash
+   and faint chess-board corner aura. Keeps cards legible without graph-paper noise. */
+.bg-math-grid {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(960px 420px at 18% -10%, color-mix(in srgb, var(--baize) 9%, transparent), transparent 68%),
+    radial-gradient(760px 420px at 92% 0%, color-mix(in srgb, var(--steel) 5%, transparent), transparent 65%),
+    linear-gradient(180deg, color-mix(in srgb, var(--sheet) 35%, transparent), transparent 18rem);
+}
+
+/* Faint tactile grain/squares for framed hero surfaces (boards, spotlights). */
+.bg-baize-felt {
+  background-color: color-mix(in srgb, var(--baize-wash) 42%, var(--sheet));
+  background-image:
+    radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--baize) 10%, transparent), transparent 55%);
+}
+
+/* Subtle recessed board frame echoing a folded tournament vinyl mat. */
+.board-frame {
+  border: 1px solid var(--line-strong);
+  background: var(--well);
+  box-shadow: 0 2px 6px rgb(21 26 23 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+
+/* Faint 8x8 checkerboard wash — chess motif for hero surfaces. */
+.bg-checker {
+  background-image:
+    linear-gradient(45deg, color-mix(in srgb, var(--ink) 5%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--ink) 5%, transparent) 75%),
+    linear-gradient(45deg, color-mix(in srgb, var(--ink) 5%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, var(--ink) 5%, transparent) 75%);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+@keyframes dashboard-route-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-section-transition:not(:has(.dashboard-subroute-transition)):not(:has([aria-busy="true"])),
+  .dashboard-subroute-transition:not(:has([aria-busy="true"])) {
+    animation: dashboard-route-enter 180ms ease-out both;
+  }
 }

@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { extractOpponentFeatures, emptyOpponentFeatures } from "../../../lib/lichess/opponentFeatures";
 import { LichessFetchError } from "../../../lib/lichess/fetchGames";
+import { isDemoMode } from "@/lib/demo/mode";
 
 /**
  * GET /api/opponent?username=...
@@ -55,6 +56,9 @@ export async function GET(req: NextRequest) {
     console.error("Opponent ownership check failed:", err);
     return NextResponse.json({ error: "failed to verify opponent history" }, { status: 500 });
   }
+
+  // Sample opponents are invented. Never look up a real account that shares a name.
+  if (isDemoMode) return NextResponse.json(emptyOpponentFeatures(username));
 
   try {
     const features = await extractOpponentFeatures(username);

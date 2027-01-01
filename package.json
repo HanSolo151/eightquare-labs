@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "demo": "node scripts/demo.mjs",
+    "build": "prisma generate && next build",
     "convert:bigshots": "tsx scripts/convert-bigshot-archives.ts",
     "ingest:bigshots": "tsx scripts/ingest-bigshots.ts",
     "ingest:bigshots:staged": "tsx scripts/ingest-bigshots-staged.ts",
@@ -28,13 +29,15 @@
     "@prisma/client": "^6.19.3",
     "chess.js": "^1.4.0",
     "chessground": "^9.2.1",
-    "next": "^16.4.1",
+    "framer-motion": "^14.9.1",
+    "next": "^16.5.3",
     "next-auth": "^5.0.0-beta.32",
     "onnxruntime-web": "^1.30.0",
     "prisma": "^6.19.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "stockfish": "^19.0.1"
+    "stockfish": "^19.0.1",
+    "three": "^0.188.0"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.2"
@@ -45,8 +48,9 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.188.0",
     "eslint": "^9",
-    "eslint-config-next": "16.4.0",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"

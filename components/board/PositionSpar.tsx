@@ -13,6 +13,9 @@ import { openingTreeHitsAt, openingTreeMove } from "@/lib/profile/openingTree";
 import { evalFenMultiPv } from "@/lib/eval/stockfishEngine";
 import type { OpeningTree } from "@/types";
 import ChessgroundBoard from "./ChessgroundBoard";
+import Button from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import Pill from "@/components/ui/Pill";
 
 interface SparBoardProps {
   fen: string;
@@ -24,11 +27,11 @@ interface SparBoardProps {
   onUserMove: (from: Key, to: Key) => void;
 }
 
-type SparStatus = "loading-style" | "your-turn" | "maia-thinking" | "error" | "game-over";
+type SparStatus = "loading-style" | "loading-maia" | "your-turn" | "maia-thinking" | "error" | "game-over";
 type SparMode = "maia" | "mimic";
 function withTimeout<T>(promise: Promise<T>, milliseconds: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Maia inference timed out.")), milliseconds);
+    const timer = setTimeout(() => reject(new Error(`Maia did not respond within ${Math.round(milliseconds / 1000)} seconds. Retry to restart the local model worker.`)), milliseconds);
     promise.then(
       (value) => { clearTimeout(timer); resolve(value); },
       (error) => { clearTimeout(timer); reject(error); },
@@ -56,7 +59,7 @@ export default function PositionSpar({
   showControls = true,
   inlineSpar = false,
   onOpenChange,
-  boardClassName = "mx-auto w-full max-w-[480px] overflow-hidden rounded-lg border border-white/10 bg-[#1b1a18] p-1",
+  boardClassName = "mx-auto w-full max-w-[480px] overflow-hidden rounded-lg border border-line bg-card p-1",
 }: {
   fen: string;
   humanColor: "white" | "black";
@@ -101,6 +104,8 @@ export default function PositionSpar({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resolutionMessage, setResolutionMessage] = useState<string | null>(null);
   const resolutionAttemptedRef = useRef(false);
+  const attemptRecordedRef = useRef(false);
+  const maiaAbortRetriedRef = useRef(false);
   const autoStartHandledRef = useRef(false);
   const assistSessionRef = useRef(0);
   const assistWasUsedRef = useRef(false);
@@ -170,13 +175,42 @@ export default function PositionSpar({
     }
   }
 
+  /** Best-effort spar outcome log. Unlike saveResolution this also records
+   * losses and assist-assisted finishes — it feeds attempt statistics, not
+   * the resolved-position queue. */
+  async function saveAttempt(outcome: "win" | "draw" | "loss") {
+    if (!resolution || attemptRecordedRef.current) return;
+    attemptRecordedRef.current = true;
+    try {
+      await fetch("/api/spar/attempt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gameId: resolution.gameId,
+          ply: resolution.ply,
+          outcome,
+          plies: chessRef.current?.history().length ?? 0,
+          usedAssist: assistWasUsedRef.current,
+        }),
+      });
+    } catch { /* attempt logging is best-effort */ }
+  }
+
   function finishIfOver(chess: Chess) {
     if (!chess.isGameOver()) return false;
     setStatus("game-over");
     if (chess.history().length > 0) {
-      if (chess.isDraw()) void saveResolution("draw");
-      else if (chess.isCheckmate() && chess.turn() !== (humanColor === "white" ? "w" : "b")) {
-        void saveResolution("win");
+      const humanTurn = humanColor === "white" ? "w" : "b";
+      if (chess.isDraw()) {
+        void saveResolution("draw");
+        void saveAttempt("draw");
+      } else if (chess.isCheckmate()) {
+        if (chess.turn() !== humanTurn) {
+          void saveResolution("win");
+          void saveAttempt("win");
+        } else {
+          void saveAttempt("loss");
+        }
       }
     }
     return true;
@@ -191,9 +225,12 @@ export default function PositionSpar({
     let warmPromise: Promise<unknown> = Promise.resolve();
     if (prewarmMaia) {
       const initialFen = fen;
-      const promise = withTimeout(infer(initialFen, maiaRating, humanRating), 60_000);
+      // Store the raw inference so playMaia can keep waiting on it past the
+      // warm-up's own 60s budget — the first model load can be slow, and a
+      // timed-out warm must not poison the spar's first move.
+      const promise = infer(initialFen, maiaRating, humanRating);
       warmInferenceRef.current = { fen: initialFen, selfRating: maiaRating, oppRating: humanRating, promise };
-      warmPromise = promise.then(() => {
+      warmPromise = withTimeout(promise, 60_000).then(() => {
         if (!cancelled) setMaiaWarmState("ready");
       }).catch((err) => {
         if (warmInferenceRef.current?.promise === promise) warmInferenceRef.current = null;
@@ -239,7 +276,9 @@ export default function PositionSpar({
     const isStale = () => sessionRef.current !== session;
     const shouldAssist = assistEnabled;
     const assistRequest = assistSessionRef.current;
-    setStatus("maia-thinking");
+    // A manual retry from the error state gets a fresh abort budget.
+    if (status === "error") maiaAbortRetriedRef.current = false;
+    setStatus("loading-maia");
     setErrorMessage(null);
     try {
       const inferenceFen = chess.fen();
@@ -258,14 +297,22 @@ export default function PositionSpar({
           ? warm.promise
           : null;
         if (warmed) warmInferenceRef.current = null;
-        const inference = await (warmed ?? withTimeout(infer(inferenceFen, maiaRating, humanRating), 60_000));
+        // Reuse the in-flight warm inference when it covers this position;
+        // if it failed, fall back to a fresh inference on the current worker.
+        const inference = await withTimeout(
+          (warmed ?? infer(inferenceFen, maiaRating, humanRating))
+            .catch(() => infer(inferenceFen, maiaRating, humanRating)),
+          120_000,
+        );
         if (isStale()) return;
+        setStatus("maia-thinking");
         uci = await selectTopLegalMaiaMove(inferenceFen, inference.logitsMaia);
         if (isStale()) return;
         const delay = 1_000 + Math.random() * 2_000;
         await new Promise((resolve) => setTimeout(resolve, delay));
         if (isStale()) return;
       }
+      if (treeMoveIsLegal) setStatus("maia-thinking");
       if (!uci) {
         setStatus("game-over");
         return;
@@ -284,14 +331,26 @@ export default function PositionSpar({
       chessRef.current = chess;
       setLastMove([move.from as Key, move.to as Key]);
       setSparFen(chess.fen());
+      maiaAbortRetriedRef.current = false;
       if (!finishIfOver(chess)) {
         setDests(legalDests(chess));
         setStatus("your-turn");
         if (shouldAssist) void runAssist(chess.fen(), session, assistRequest);
       }
     } catch (err) {
-      if (isStale() || isMaiaWorkerStopped(err)) return;
+      if (isStale()) return;
+      // A worker restart (e.g. a concurrent inference recovering from a dead
+      // session) aborts in-flight requests. Retry once on the fresh worker
+      // instead of leaving the spar stuck on "Loading Maia…".
+      if (isMaiaWorkerStopped(err) && !maiaAbortRetriedRef.current) {
+        maiaAbortRetriedRef.current = true;
+        window.setTimeout(() => {
+          if (!isStale() && chessRef.current === chess) void playMaia(chess, session);
+        }, 600);
+        return;
+      }
       console.error("Maia spar move failed:", err);
+      if (!inferOverride) localMaia.restart();
       setErrorMessage(err instanceof Error ? err.message : String(err));
       setStatus("error");
     }
@@ -343,6 +402,8 @@ export default function PositionSpar({
     setErrorMessage(null);
     setResolutionMessage(null);
     resolutionAttemptedRef.current = false;
+    attemptRecordedRef.current = false;
+    maiaAbortRetriedRef.current = false;
     setOpen(true);
     onOpenChange?.(true);
     setDests(undefined);
@@ -411,79 +472,80 @@ export default function PositionSpar({
       {!open && showPreviewBoard && <div className={boardClassName}>
         <ChessgroundBoard {...boardProps} />
       </div>}
-      {!open && showControls && <section className="rounded-xl border border-white/10 bg-black/30 p-4">
+      {!open && showControls && <Card variant="muted" className="p-4">
       {!open ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="w-full">
-            <p className="text-sm text-neutral-200">Play this position</p>
-            <p className="mt-1 text-xs text-neutral-500">Choose rating-conditioned Maia or mimic this opponent's opening history, then continue as rating-conditioned Maia.</p>
-            {maiaWarmState === "warming" && <p className="mt-2 text-[10px] text-neutral-500" aria-live="polite">Warming Maia’s local model in the background…</p>}
-            {maiaWarmState === "unavailable" && <p className="mt-2 text-[10px] text-amber-200/80">Maia could not prewarm; it will initialize when you start the spar.</p>}
-            {canMimic && <p className="mt-2 text-[10px] text-neutral-500" aria-live="polite">{mimicWarmState === "warming" ? `Preparing ${opponentUsername}’s opening history in the background…` : mimicWarmState === "ready" ? `${opponentUsername}’s opening history is ready.` : mimicWarmState === "partial" ? "Opening history is unavailable; rating-conditioned Maia will be used." : "Opponent opening history will be loaded in the background."}</p>}
+            <p className="text-sm text-ink">Play this position</p>
+            <p className="mt-1 text-xs text-mute">Play Maia at a set rating, or mimic this opponent&apos;s actual opening — then it settles into rating-conditioned play.</p>
+            {maiaWarmState === "warming" && <p className="mt-2 text-[10px] text-mute" aria-live="polite">Warming Maia’s local model in the background…</p>}
+            {maiaWarmState === "unavailable" && <p className="mt-2 text-[10px] text-gold-ink/80">Maia could not prewarm; it will initialize when you start the spar.</p>}
+            {canMimic && <p className="mt-2 text-[10px] text-mute" aria-live="polite">{mimicWarmState === "warming" ? `Preparing ${opponentUsername}’s opening history in the background…` : mimicWarmState === "ready" ? `${opponentUsername}’s opening history is ready.` : mimicWarmState === "partial" ? "Not enough of their games to mimic — falling back to Maia." : "Loading their opening history in the background."}</p>}
             <fieldset className="mt-4">
-              <legend className="mb-2 text-[10px] uppercase tracking-widest text-neutral-500">Spar style</legend>
+              <legend className="mb-2 text-[10px] uppercase tracking-widest text-mute">Spar style</legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                <label className={`cursor-pointer rounded-lg border p-3 transition ${displayedMode === "maia" ? "border-emerald-300/40 bg-emerald-300/10" : "border-white/10 hover:border-white/20"}`}>
+                <Card as="label" className={`cursor-pointer p-3 transition ${displayedMode === "maia" ? "border-pos/40 bg-pos/10" : "hover:border-line-strong"}`}>
                   <input className="sr-only" type="radio" name="spar-mode" value="maia" checked={displayedMode === "maia"} onChange={() => { setUserChoseMode(true); setSparMode("maia"); }} />
-                  <span className="block text-xs text-neutral-100">Maia</span>
-                  <span className="mt-1 block text-[10px] leading-4 text-neutral-500">Rating-conditioned Maia throughout the game.</span>
-                </label>
-                <label className={`cursor-pointer rounded-lg border p-3 transition ${displayedMode === "mimic" ? "border-violet-300/40 bg-violet-300/10" : "border-white/10 hover:border-white/20"} ${!canMimic ? "cursor-not-allowed opacity-50" : ""}`}>
+                  <span className="block text-xs text-ink">Maia</span>
+                  <span className="mt-1 block text-[10px] leading-4 text-mute">Maia at a fixed rating, all game.</span>
+                </Card>
+                <Card as="label" className={`cursor-pointer p-3 transition ${displayedMode === "mimic" ? "border-accent2/40 bg-accent2/10" : "hover:border-line-strong"} ${!canMimic ? "cursor-not-allowed opacity-50" : ""}`}>
                   <input className="sr-only" type="radio" name="spar-mode" value="mimic" checked={displayedMode === "mimic"} onChange={() => { setUserChoseMode(true); setSparMode("mimic"); }} disabled={!canMimic} />
-                  <span className="block text-xs text-neutral-100">Mimic {opponentUsername ? opponentUsername : "opponent"}</span>
-                  <span className="mt-1 block text-[10px] leading-4 text-neutral-500">
-                    {tier?.tier === 1 && "Plays this opponent's actual opening moves from their game history, then continues as rating-conditioned Maia."}
-                    {tier?.tier === 2 && "Plays this opponent's actual opening moves from their game history, then continues as rating-conditioned Maia."}
+                  <span className="block text-xs text-ink">Mimic {opponentUsername ? opponentUsername : "opponent"}</span>
+                  <span className="mt-1 block text-[10px] leading-4 text-mute">
+                    {tier?.tier === 1 && "Replays this opponent's real opening moves from their history, then finishes as rating-conditioned Maia."}
+                    {tier?.tier === 2 && "Replays this opponent's real opening moves from their history, then finishes as rating-conditioned Maia."}
                     {(!tier || tier.tier === 3) && "Not enough matchup data to enable mimic yet."}
                   </span>
-                </label>
+                </Card>
               </div>
             </fieldset>
           </div>
-          <button type="button" onClick={() => void startSpar()} className="shrink-0 rounded-lg border border-emerald-300/30 bg-emerald-300/10 px-4 py-2 text-xs text-emerald-100 hover:bg-emerald-300/20">Spar from here</button>
+          <Button type="button" onClick={() => void startSpar()} variant="primary" className="shrink-0">Spar from here</Button>
         </div>
       ) : (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <div><p className="text-sm text-neutral-100">Sparring from this position</p><p className="mt-1 text-xs text-neutral-500">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `Mimics ${opponentUsername}'s opening history, then uses rating-conditioned Maia` : "Maia uses rating-conditioned play"}.</p>
+            <div><p className="text-sm text-ink">Sparring from this position</p><p className="mt-1 text-xs text-mute">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `replays ${opponentUsername}'s opening, then plays rating-conditioned Maia` : "Maia plays a typical game at its rating"}.</p>
               {activeSparMode === "mimic" && opponentUsername && tier && tier.tier < 3
-                ? <span className="mt-2 inline-flex rounded-full border border-violet-300/25 bg-violet-300/10 px-2.5 py-1 text-[10px] text-violet-100">Opening-tree mimic: {opponentUsername}{modeledGameCount > 0 ? ` · ${modeledGameCount} games` : " · opening history active"}</span>
-                : <span className="mt-2 inline-flex rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] text-neutral-300">Base Maia</span>}
+                ? <Pill variant="accentSecondary" className="mt-2">Opening-tree mimic: {opponentUsername}{modeledGameCount > 0 ? ` · ${modeledGameCount} games` : " · opening history active"}</Pill>
+                : <Pill className="mt-2">Base Maia</Pill>}
             </div>
-            <button type="button" onClick={closeSpar} className="rounded border border-white/10 px-3 py-1.5 text-xs text-neutral-300 hover:bg-white/5">Close</button>
+            <Button type="button" onClick={closeSpar}>Close</Button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <p aria-live="polite" className="text-neutral-300">
+            <p aria-live="polite" className="text-ink/70">
               {status === "loading-style" && "Loading opponent opening history…"}
+              {status === "loading-maia" && "Loading Maia’s local model…"}
               {status === "your-turn" && "Your move"}
               {status === "maia-thinking" && "Maia is thinking…"}
               {status === "error" && (errorMessage ?? "Maia could not move.")}
               {status === "game-over" && "Game over"}
             </p>
             <div className="flex gap-2">
-              {status === "error" && <button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)} className="rounded border border-white/10 px-3 py-1.5 text-neutral-300 hover:text-white">Retry Maia</button>}
-              {status === "game-over" && <button type="button" onClick={startSpar} className="rounded border border-white/10 px-3 py-1.5 text-neutral-300 hover:text-white">Restart from position</button>}
+              {status === "error" && <Button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)}>Retry Maia</Button>}
+              {status === "game-over" && <Button type="button" onClick={startSpar}>Restart from position</Button>}
             </div>
           </div>
-          {resolution && resolutionMessage && <div className="flex flex-wrap items-center gap-3 text-[11px] text-neutral-400" aria-live="polite">
+          {resolution && resolutionMessage && <div className="flex flex-wrap items-center gap-3 text-[11px] text-mute" aria-live="polite">
             <span>{resolutionMessage}</span>
-            {resolutionMessage.startsWith("Could not save") && <button type="button" onClick={() => void saveResolution(chessRef.current?.isDraw() ? "draw" : "win")} className="underline hover:text-white">Retry save</button>}
+            {resolutionMessage.startsWith("Could not save") && <Button type="button" variant="ghost" onClick={() => void saveResolution(chessRef.current?.isDraw() ? "draw" : "win")} className="underline">Retry save</Button>}
           </div>}
-          {styleNotice && <p className="text-[11px] leading-5 text-amber-200/80">{styleNotice}</p>}
+          {styleNotice && <p className="text-[11px] leading-5 text-gold-ink/80">{styleNotice}</p>}
         </div>
       )}
-      </section>}
+      </Card>}
       {open && (inlineSpar ? (
-        <section aria-labelledby="position-spar-title" className="w-full rounded-xl border border-emerald-300/20 bg-black/35 p-3 sm:p-4">
+        <Card as="section" aria-labelledby="position-spar-title" variant="muted" className="w-full border-pos/20 p-3 sm:p-4">
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
-              <h2 id="position-spar-title" className="text-base font-medium text-white">Spar from this position</h2>
-              <p className="mt-1 text-xs text-neutral-400">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `Mimics ${opponentUsername}'s opening history, then uses rating-conditioned Maia` : "Maia uses rating-conditioned play"}.</p>
+              <h2 id="position-spar-title" className="text-base font-medium text-ink">Spar from this position</h2>
+              <p className="mt-1 text-xs text-mute">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `replays ${opponentUsername}'s opening, then plays rating-conditioned Maia` : "Maia plays a typical game at its rating"}.</p>
               {activeSparMode === "mimic" && opponentUsername && tier && tier.tier < 3
-                ? <span className="mt-2 inline-flex rounded-full border border-violet-300/25 bg-violet-300/10 px-2.5 py-1 text-[10px] text-violet-100">Opening-tree mimic: {opponentUsername}{modeledGameCount > 0 ? ` · ${modeledGameCount} games` : " · opening history active"}</span>
-                : <span className="mt-2 inline-flex rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[10px] text-neutral-300">Base Maia</span>}
+                ? <Pill variant="accentSecondary" className="mt-2">Opening-tree mimic: {opponentUsername}{modeledGameCount > 0 ? ` · ${modeledGameCount} games` : " · opening history active"}</Pill>
+                : <Pill className="mt-2">Base Maia</Pill>}
             </div>
-            <button type="button" onClick={closeSpar} className="shrink-0 rounded border border-white/10 px-3 py-1.5 text-xs text-neutral-300 hover:bg-white/5">Back to game review</button>
+            <Button type="button" onClick={closeSpar} className="shrink-0">Back to game review</Button>
           </div>
           <div className={boardClassName}>
             <ChessgroundBoard {...boardProps}
@@ -491,7 +553,7 @@ export default function PositionSpar({
               ghostArrows={assistEnabled && assistLine?.from && assistLine.to ? [{ from: assistLine.from, to: assistLine.to, tint: "#38bdf8", label: "Stockfish best move" }] : undefined} />
           </div>
           <div className="mt-3 space-y-2 text-xs">
-            <label className="flex items-center gap-2 text-neutral-300">
+            <label className="flex items-center gap-2 text-ink/70">
               <input type="checkbox" checked={assistEnabled} onChange={(event) => {
                 const enabled = event.target.checked;
                 assistSessionRef.current++;
@@ -503,31 +565,32 @@ export default function PositionSpar({
               }} />
               Show Stockfish&apos;s best move for you
             </label>
-            {assistEnabled && <p className="text-neutral-400">Engine assist: the blue arrow and ghost piece show Stockfish&apos;s top move for your turn. Once a hint appears, a win or draw here won&apos;t count as resolving the position.</p>}
-            {assistEnabled && assistLine && <p className="text-sky-300" aria-live="polite">Stockfish&apos;s top move for you: <strong>{assistLine.san ?? "unavailable"}</strong>{assistLine.mate !== null ? ` (mate in ${Math.abs(assistLine.mate)} ${assistLine.mate > 0 ? "for you" : "against you"})` : assistLine.cp !== null ? ` (${assistLine.cp > 0 ? "+" : ""}${(assistLine.cp / 100).toFixed(2)} pawns for you)` : ""}.</p>}
-            <p aria-live="polite" className="text-neutral-300">
+            {assistEnabled && <p className="text-mute">Engine assist: the blue arrow and ghost piece show Stockfish&apos;s top move for your turn. Once a hint appears, a win or draw here won&apos;t count as resolving the position.</p>}
+            {assistEnabled && assistLine && <p className="text-info" aria-live="polite">Stockfish&apos;s top move for you: <strong>{assistLine.san ?? "unavailable"}</strong>{assistLine.mate !== null ? ` (mate in ${Math.abs(assistLine.mate)} ${assistLine.mate > 0 ? "for you" : "against you"})` : assistLine.cp !== null ? ` (${assistLine.cp > 0 ? "+" : ""}${(assistLine.cp / 100).toFixed(2)} pawns for you)` : ""}.</p>}
+            <p aria-live="polite" className="text-ink/70">
               {status === "loading-style" && "Loading opponent opening history…"}
+              {status === "loading-maia" && "Loading Maia model…"}
               {status === "your-turn" && "Your move"}
               {status === "maia-thinking" && "Maia is thinking…"}
               {status === "error" && (errorMessage ?? "Maia could not move.")}
               {status === "game-over" && "Game over"}
             </p>
-            {status === "error" && <button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)} className="rounded border border-white/10 px-3 py-1.5 text-neutral-300 hover:text-white">Retry Maia</button>}
-            {status === "game-over" && <button type="button" onClick={startSpar} className="rounded border border-white/10 px-3 py-1.5 text-neutral-300 hover:text-white">Restart from position</button>}
-            {resolution && resolutionMessage && <div className="flex flex-wrap items-center gap-3 text-[11px] text-neutral-400" aria-live="polite"><span>{resolutionMessage}</span>{resolutionMessage.startsWith("Could not save") && <button type="button" onClick={() => void saveResolution(chessRef.current?.isDraw() ? "draw" : "win")} className="underline hover:text-white">Retry save</button>}</div>}
-            {styleNotice && <p className="text-[11px] leading-5 text-amber-200/80">{styleNotice}</p>}
+            {status === "error" && <Button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)}>Retry Maia</Button>}
+            {status === "game-over" && <Button type="button" onClick={startSpar}>Restart from position</Button>}
+            {resolution && resolutionMessage && <div className="flex flex-wrap items-center gap-3 text-[11px] text-mute" aria-live="polite"><span>{resolutionMessage}</span>{resolutionMessage.startsWith("Could not save") && <Button type="button" variant="ghost" onClick={() => void saveResolution(chessRef.current?.isDraw() ? "draw" : "win")} className="underline">Retry save</Button>}</div>}
+            {styleNotice && <p className="text-[11px] leading-5 text-gold-ink/80">{styleNotice}</p>}
           </div>
-        </section>
+        </Card>
       ) : open && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[1000] overflow-y-auto bg-black/85 p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeSpar(); }}>
           <div className="mx-auto flex min-h-full max-w-3xl items-center justify-center">
-            <section role="dialog" aria-modal="true" aria-labelledby="position-spar-title" className="w-full rounded-2xl border border-white/10 bg-[#11110f] p-4 shadow-2xl sm:p-6">
+            <Card as="section" role="dialog" aria-modal="true" aria-labelledby="position-spar-title" variant="muted" className="w-full bg-card p-4 sm:p-6">
               <div className="mb-4 flex items-start justify-between gap-4">
                 <div>
-                  <h2 id="position-spar-title" className="text-base font-medium text-white">Spar from this position</h2>
-                  <p className="mt-1 text-xs text-neutral-400">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `Mimics ${opponentUsername}'s opening history, then uses rating-conditioned Maia` : "Maia uses rating-conditioned play"}.</p>
+                  <h2 id="position-spar-title" className="text-base font-medium text-ink">Spar from this position</h2>
+                  <p className="mt-1 text-xs text-mute">You play {humanColor}; {activeSparMode === "mimic" && opponentUsername ? `replays ${opponentUsername}'s opening, then plays rating-conditioned Maia` : "Maia plays a typical game at its rating"}.</p>
                 </div>
-                <button type="button" onClick={closeSpar} className="rounded border border-white/10 px-3 py-1.5 text-xs text-neutral-300 hover:bg-white/5">Close</button>
+            <Button type="button" onClick={closeSpar}>Close</Button>
               </div>
               <div className={boardClassName}>
                 <ChessgroundBoard {...boardProps}
@@ -536,7 +599,7 @@ export default function PositionSpar({
               </div>
               <div className="mt-3 space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <label className="flex items-center gap-2 text-neutral-300">
+                  <label className="flex items-center gap-2 text-ink/70">
                     <input type="checkbox" checked={assistEnabled} onChange={(event) => {
                       const enabled = event.target.checked;
                       assistSessionRef.current++;
@@ -549,27 +612,28 @@ export default function PositionSpar({
                     Show Stockfish&apos;s best move for you
                   </label>
                 </div>
-                {assistEnabled && <p className="text-neutral-400">Engine assist: the blue arrow and ghost piece show Stockfish&apos;s top move for your turn. Once a hint appears, a win or draw here won&apos;t count as resolving the position.</p>}
-                {assistEnabled && assistLine && <p className="text-sky-300" aria-live="polite">
+                {assistEnabled && <p className="text-mute">Engine assist: the blue arrow and ghost piece show Stockfish&apos;s top move for your turn. Once a hint appears, a win or draw here won&apos;t count as resolving the position.</p>}
+                {assistEnabled && assistLine && <p className="text-info" aria-live="polite">
                   Stockfish&apos;s top move for you: <strong>{assistLine.san ?? "unavailable"}</strong>
                   {assistLine.mate !== null ? ` (mate in ${Math.abs(assistLine.mate)} ${assistLine.mate > 0 ? "for you" : "against you"})` : assistLine.cp !== null ? ` (${assistLine.cp > 0 ? "+" : ""}${(assistLine.cp / 100).toFixed(2)} pawns for you)` : ""}.
                 </p>}
-                <p aria-live="polite" className="text-neutral-300">
+                <p aria-live="polite" className="text-ink/70">
                   {status === "loading-style" && "Loading opponent opening history…"}
+                  {status === "loading-maia" && "Loading Maia’s local model…"}
                   {status === "your-turn" && "Your move"}
                   {status === "maia-thinking" && "Maia is thinking…"}
                   {status === "error" && (errorMessage ?? "Maia could not move.")}
                   {status === "game-over" && "Game over"}
                 </p>
-                {status === "error" && <button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)} className="rounded border border-white/10 px-3 py-1.5 text-neutral-300 hover:text-white">Retry Maia</button>}
-                {status === "game-over" && <button type="button" onClick={startSpar} className="rounded border border-white/10 px-3 py-1.5 text-neutral-300 hover:text-white">Restart from position</button>}
-                {resolution && resolutionMessage && <div className="flex flex-wrap items-center gap-3 text-[11px] text-neutral-400" aria-live="polite">
+                {status === "error" && <Button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)}>Retry Maia</Button>}
+                {status === "game-over" && <Button type="button" onClick={startSpar}>Restart from position</Button>}
+                {resolution && resolutionMessage && <div className="flex flex-wrap items-center gap-3 text-[11px] text-mute" aria-live="polite">
                   <span>{resolutionMessage}</span>
-                  {resolutionMessage.startsWith("Could not save") && <button type="button" onClick={() => void saveResolution(chessRef.current?.isDraw() ? "draw" : "win")} className="underline hover:text-white">Retry save</button>}
+                  {resolutionMessage.startsWith("Could not save") && <Button type="button" variant="ghost" onClick={() => void saveResolution(chessRef.current?.isDraw() ? "draw" : "win")} className="underline">Retry save</Button>}
                 </div>}
-                {styleNotice && <p className="text-[11px] leading-5 text-amber-200/80">{styleNotice}</p>}
+                {styleNotice && <p className="text-[11px] leading-5 text-gold-ink/80">{styleNotice}</p>}
               </div>
-            </section>
+            </Card>
           </div>
         </div>,
         document.body,

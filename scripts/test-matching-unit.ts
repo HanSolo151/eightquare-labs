@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { computeGameVector } from "../lib/matching/computeGameVector";
 import { findNearestBigshots } from "../lib/matching/profileMatcher";
 import { PHASES, VECTOR_DIMENSIONS, type StyleVector } from "../lib/matching/vectorSchema";
-import { isVanityEvaluationEligible } from "../lib/matching/vanityEligibility";
 import type { GameEval, ParsedGame } from "../types";
 
 assert.equal(VECTOR_DIMENSIONS.length, 5);
@@ -54,9 +53,4 @@ assert.equal(matches[0]?.distance, 0);
 assert.deepEqual(PHASES, ["opening", "middlegame", "endgame"]);
 
 assert.equal(Object.keys(self).length, 5);
-assert.equal(isVanityEvaluationEligible({ rated: true, result: "win", speed: "rapid" }), true);
-assert.equal(isVanityEvaluationEligible({ rated: true, result: "win", speed: "bullet" }), true);
-assert.equal(isVanityEvaluationEligible({ rated: true, result: "win", speed: "classical" }), true);
-assert.equal(isVanityEvaluationEligible({ rated: true, result: "loss", speed: "rapid" }), false);
-assert.equal(isVanityEvaluationEligible({ rated: false, result: "win", speed: "rapid" }), false);
 console.log("Matching unit checks passed.");

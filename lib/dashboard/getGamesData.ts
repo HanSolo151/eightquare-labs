@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 
 export const DASHBOARD_GAMES_PAGE_SIZE = 20;
 
@@ -7,12 +8,13 @@ export interface DashboardGameFlag {
   san: string;
   flagType: string;
   severity: string;
-  cpLoss: number;
+  cpLoss: number | null;
 }
 
 export interface DashboardGame {
   id: string;
   lichessGameId: string;
+  source: string;
   opponentUsername: string;
   opponentRating: number | null;
   playerRating: number | null;
@@ -46,16 +48,18 @@ export interface DashboardGamesData {
 export async function getGamesData(
   userId: string,
   requestedPage = 1,
-  filter?: { openingEco?: string; severity?: "low" | "medium" | "high"; phase?: "opening" | "middlegame" | "endgame"; gameIds?: string[] },
+  filter?: { openingEco?: string; severity?: "low" | "medium" | "high"; phase?: "opening" | "middlegame" | "endgame"; gameIds?: string[]; flaggedOnly?: boolean },
   includeMoves = false,
+  source: SourceFilter = "all",
 ): Promise<DashboardGamesData> {
   const page = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1;
   const where = {
     userId,
+    ...gameSourceWhere(source),
     ...(filter?.gameIds ? { id: { in: filter.gameIds } } : {}),
     ...(filter?.openingEco ? { openingEco: filter.openingEco } : {}),
-    ...(filter?.severity || filter?.phase
-      ? { flags: { some: { ...(filter.severity ? { severity: filter.severity } : {}), ...(filter.phase ? { gamePhase: filter.phase } : {}) } } }
+    ...(filter?.severity || filter?.phase || filter?.flaggedOnly
+      ? { flags: { some: { ...(filter?.severity ? { severity: filter.severity } : {}), ...(filter?.phase ? { gamePhase: filter.phase } : {}) } } }
       : {}),
   };
   const [totalGames, evaluatedGames] = await Promise.all([
@@ -75,6 +79,7 @@ export async function getGamesData(
     select: {
       id: true,
       lichessGameId: true,
+      source: true,
       opponentUsername: true,
       opponentRating: true,
       playerRating: true,
@@ -100,6 +105,7 @@ export async function getGamesData(
   const games: DashboardGame[] = rows.map((row) => ({
     id: row.id,
     lichessGameId: row.lichessGameId,
+    source: row.source,
     opponentUsername: row.opponentUsername,
     opponentRating: row.opponentRating,
     playerRating: row.playerRating,

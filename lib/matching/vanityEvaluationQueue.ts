@@ -1,11 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { MATCHING_CONFIG } from "@/config/matching";
 import { buildPlayerProfile, extractAllMoveFeatures } from "@/lib/features/extractFeatures";
-import { flagMoves } from "@/lib/flags/flagEngine";
+import { flagMoves, FULL_CONFIDENCE_MIN_DEPTH } from "@/lib/flags/flagEngine";
+import { annotateFlagFindability } from "@/lib/flags/flagFindability";
+import { refineFlagCandidateEvals, FLAG_CANDIDATE_DEPTH } from "@/lib/eval/refineFlagCandidates";
 import { evaluateServerGame, type ServerEvalCheckpoint } from "@/lib/eval/evaluateServerGame";
 import { StockfishCli } from "@/lib/eval/stockfishCli";
 import { updateWeaknessProfile } from "@/lib/profile/weaknessProfile";
-import { isVanityEvaluationEligible } from "./vanityEligibility";
 import { prisma } from "@/lib/prisma";
 import type { EvalPoint, GameEval, ParsedGame, WeaknessProfile } from "@/types";
 
@@ -110,14 +111,14 @@ export async function processNextVanityEvaluation(now = new Date()): Promise<Van
   });
   if (!job) return { claimed: true, completed: false };
 
-  if (!job.game.rated || !isVanityEvaluationEligible({ rated: job.game.rated, result: job.game.result as ParsedGame["result"], speed: job.game.speed })) {
+  const game = toParsedGame(job.game);
+  if (game.moves.length === 0) {
     await prisma.vanityEvaluationJob.update({ where: { id: job.id }, data: { status: "complete", lockedAt: null, checkpoint: Prisma.DbNull, lastError: null } });
     return { claimed: true, completed: true };
   }
 
   let engine: StockfishCli | null = null;
   try {
-    const game = toParsedGame(job.game);
     let gameEval: GameEval;
     if (job.game.eval) {
       gameEval = {
@@ -163,7 +164,24 @@ export async function processNextVanityEvaluation(now = new Date()): Promise<Van
     const weaknessRow = await prisma.weaknessProfileRow.findUnique({ where: { userId: job.userId } });
     const weaknessProfile = weaknessProfileFromRow(weaknessRow, job.user.username);
     const gameFeatures = features.filter((feature) => feature.gameId === game.id);
-    const flags = flagMoves(gameFeatures, playerProfile, weaknessProfile, gameEval, game.playerColor);
+
+    // Deepen only the positions that can influence a flag decision, so flag
+    // quality matches a full-depth sweep at a fraction of the search cost.
+    if (gameEval.points.some((point) => point.depth < FULL_CONFIDENCE_MIN_DEPTH) && gameFeatures.length > 0) {
+      const playerPlies = new Set(
+        gameFeatures.filter((feature) => feature.color === game.playerColor).map((feature) => feature.ply),
+      );
+      engine ??= await StockfishCli.create();
+      gameEval = await refineFlagCandidateEvals(
+        game.moves,
+        gameEval,
+        playerPlies,
+        (fen) => engine!.evaluate(fen, FLAG_CANDIDATE_DEPTH),
+      );
+    }
+
+    const flags = flagMoves(gameFeatures, playerProfile, weaknessProfile, gameEval, game.playerColor, game.result);
+    await annotateFlagFindability(flags, game.moves, gameEval, game.playerColor, game.playerRating, game.opponentRating);
     updateWeaknessProfile(weaknessProfile, game.id, gameEval, gameFeatures, game.playerColor);
 
     await prisma.$transaction(async (tx) => {
@@ -199,6 +217,7 @@ export async function processNextVanityEvaluation(now = new Date()): Promise<Van
             severityBreakdown: flag.severityBreakdown as unknown as Prisma.InputJsonValue,
             pivotMove: flag.pivotMove ? flag.pivotMove as unknown as Prisma.InputJsonValue : undefined,
             cascadeMeta: flag.cascadeMeta ? flag.cascadeMeta as unknown as Prisma.InputJsonValue : undefined,
+            findability: flag.findability ? flag.findability as unknown as Prisma.InputJsonValue : undefined,
             evalConfidence: flag.evalConfidence,
             explanation: flag.explanation,
           })),

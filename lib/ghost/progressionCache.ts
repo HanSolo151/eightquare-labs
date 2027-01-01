@@ -67,6 +67,81 @@ export async function getCachedProgression(gameId: string, ply: number): Promise
   });
 }
 
+interface RemoteContinuationPayload {
+  gameId: string;
+  ply: number;
+  startingFen: string;
+  userRating: number | null;
+  lines: ProgressionLine[];
+  generatedAt: number;
+}
+
+/** Account-synced continuation lookup. Returns null when signed out, offline,
+ * or when no row exists — callers should fall back to IndexedDB. */
+export async function fetchRemoteProgression(gameId: string, ply: number): Promise<CachedProgression | null> {
+  try {
+    const response = await fetch(`/api/continuations?gameId=${encodeURIComponent(gameId)}&ply=${ply}`, { cache: "no-store" });
+    if (!response.ok) return null;
+    const data = (await response.json()) as { continuation?: RemoteContinuationPayload | null };
+    const remote = data.continuation;
+    if (!remote || remote.gameId !== gameId || remote.ply !== ply || !Array.isArray(remote.lines) || remote.lines.length === 0) return null;
+    return {
+      key: progressionKey(gameId, ply),
+      version: CACHE_VERSION,
+      gameId: remote.gameId,
+      ply: remote.ply,
+      startingFen: remote.startingFen,
+      userRating: remote.userRating ?? null,
+      lines: remote.lines as CachedProgression["lines"],
+      generatedAt: remote.generatedAt ?? Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Persists a continuation to the account. Returns false on any failure so
+ * callers can keep the honest "browser only" notice. */
+export async function saveRemoteProgression(value: Omit<CachedProgression, "key" | "version" | "generatedAt">): Promise<boolean> {
+  try {
+    const response = await fetch("/api/continuations", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        gameId: value.gameId,
+        ply: value.ply,
+        startingFen: value.startingFen,
+        userRating: value.userRating,
+        lines: value.lines,
+      }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+export interface LoadedProgression {
+  value: CachedProgression;
+  /** True when the row came from the account (cross-device), false for a
+   * browser-only IndexedDB copy. */
+  remote: boolean;
+}
+
+/** Remote-first read with IndexedDB fallback. Remote hits warm IndexedDB so
+ * the position still works offline; local-only hits are pushed to the account
+ * in the background so older browser-saved continuations start syncing. */
+export async function loadProgression(gameId: string, ply: number): Promise<LoadedProgression | null> {
+  const remote = await fetchRemoteProgression(gameId, ply);
+  if (remote) {
+    void putCachedProgression(remote).catch(() => {});
+    return { value: remote, remote: true };
+  }
+  const local = await getCachedProgression(gameId, ply);
+  if (local) void saveRemoteProgression(local).catch(() => {});
+  return local ? { value: local, remote: false } : null;
+}
+
 export async function putCachedProgression(value: Omit<CachedProgression, "key" | "version" | "generatedAt">): Promise<void> {
   if (typeof indexedDB === "undefined") return;
   const db = await openDb();
