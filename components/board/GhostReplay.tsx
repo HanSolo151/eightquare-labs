@@ -20,6 +20,9 @@ import PageHeader from "@/components/ui/PageHeader";
 import Pill from "@/components/ui/Pill";
 import { generateEngineBaseline, generateMaiaVsEngine } from "@/lib/ghost/generateProgression";
 import { loadProgression, putCachedProgression, saveRemoteProgression, type CachedProgression, type ProgressionLine } from "@/lib/ghost/progressionCache";
+import MistakeNamed from "@/components/diagnosis/MistakeNamed";
+import { projectMistakeDrill } from "@/lib/spar/mistakeDrill";
+import PngDownloadButton from "@/components/share/PngDownloadButton";
 
 type ProgressionContent = Omit<CachedProgression, "key" | "version" | "generatedAt">;
 
@@ -202,6 +205,7 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
   const [activeProgressionLine, setActiveProgressionLine] = useState<ProgressionLine | null>(null);
   const [sparFromProgressionFen, setSparFromProgressionFen] = useState<string | null>(null);
   const progressionRequestRef = useRef(0);
+  const replayShareRef = useRef<HTMLDivElement>(null);
   // Continuations generate automatically for the current position (cache
   // hit or fresh Stockfish+Maia run); the button remains for forced
   // regeneration only.
@@ -420,7 +424,7 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
             </div>
           </> : <Card variant="muted" className="p-4"><p role="status" className="text-sm leading-6 text-ink/70">{isGameFinished ? "Game finished. There are no next moves to predict from this position." : "Loading Stockfish and Maia choices?"}</p></Card>}
         </aside>
-        <div className="order-1 mx-auto w-full max-w-[600px] lg:order-none lg:col-start-2 lg:row-start-1" style={{ width: "min(600px, 70vh, 100%)" }}>
+        <div ref={replayShareRef} className="order-1 mx-auto w-full max-w-[600px] bg-card p-3 lg:order-none lg:col-start-2 lg:row-start-1" style={{ width: "min(600px, 70vh, 100%)" }}>
           <MoveNavigation className="mb-3" currentPly={currentPly} totalPlies={moment.moves.length} movingColor={movingColor} onNavigate={navigateToPly} />
           <ChessgroundBoard fen={currentFen} orientation={moment.playerColor} maxSize={600}
             ghostLayers={lines && !isGameFinished ? [
@@ -473,6 +477,7 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
                 ]} />
             </div>
           </article>
+          <MistakeNamed positionId={`${moment.gameId}:${moment.ply}`} context="autopsy" />
           <p className="mt-6 border-t border-line pt-4 text-[10px] text-mute">Stockfish shows the engine&apos;s pick; Maia shows what a typical player at that rating would play.</p>
         </Card>
       </div>,
@@ -523,6 +528,7 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
       <Button type="button" variant="primary" size="md" onClick={() => setShowSpar((shown) => !shown)} aria-expanded={showSpar}>
         {showSpar ? "Close spar" : "Drill this position"}
       </Button>
+      <PngDownloadButton targetRef={replayShareRef} artifactType="moment" filename={`eightsquare-moment-${moment.gameId}-${currentPly}.png`} />
       <Button href={`/dashboard/games/${encodeURIComponent(moment.gameId)}?ply=${currentPly}`}>Replay full game from here</Button>
     </div>
 
@@ -603,7 +609,7 @@ export default function GhostReplay({ moment, nearMisses, showPageHeader = false
       document.body,
     )}
     {sparFromProgressionFen && <div className="mt-5"><PositionSpar key={sparFromProgressionFen} fen={sparFromProgressionFen} humanColor={moment.playerColor} maiaRating={moment.opponentRating} humanRating={moment.playerRating} opponentUsername={moment.opponentUsername} effectiveRatingFires={moment.effectiveRatingFires} resolution={null} showPreviewBoard={false} autoStart /></div>}
-    {showSpar && <div className="mt-5 max-w-[420px]"><PositionSpar fen={currentFen} humanColor={moment.playerColor} maiaRating={moment.opponentRating} humanRating={moment.playerRating} opponentUsername={moment.opponentUsername} effectiveRatingFires={moment.effectiveRatingFires} resolution={currentPly === moment.ply ? { gameId: moment.gameId, ply: moment.ply } : null} showPreviewBoard={false} /></div>}
+    {showSpar && <div className="mt-5 max-w-[420px]"><PositionSpar fen={currentFen} humanColor={moment.playerColor} maiaRating={moment.opponentRating} humanRating={moment.playerRating} opponentUsername={moment.opponentUsername} effectiveRatingFires={moment.effectiveRatingFires} resolution={currentPly === moment.ply ? { gameId: moment.gameId, ply: moment.ply } : null} drill={currentPly === moment.ply ? projectMistakeDrill(moment) : null} showPreviewBoard={false} /></div>}
   </div>;
 }
 

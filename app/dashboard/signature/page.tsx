@@ -14,6 +14,7 @@ import AntiSignatureCard from "@/components/dashboard/AntiSignatureCard";
 import WhatChangedCard from "@/components/dashboard/WhatChangedCard";
 import GnarlyMoment from "@/components/dashboard/GnarlyMoment";
 import Eyebrow from "@/components/ui/Eyebrow";
+import { prisma } from "@/lib/prisma";
 
 const phases = ["opening", "middlegame", "endgame"] as const;
 
@@ -43,6 +44,8 @@ async function ProgressPageContent({ searchParams }: { searchParams: Promise<{ s
     getAntiSignature(userId, source),
     getWhatChanged(userId, source),
   ]);
+  const plan = await prisma.user.findUnique({ where: { id: userId }, select: { plan: true } });
+  const whatChangedLocked = plan?.plan !== "pro" && whatChanged?.state !== "cold_start";
 
   if (!data || !patterns || !records) {
     return <p className="text-sm text-mute">Your progress is still getting ready. Refresh in a moment.</p>;
@@ -94,7 +97,7 @@ async function ProgressPageContent({ searchParams }: { searchParams: Promise<{ s
         <h2 className="mb-3 text-base font-semibold tracking-tight text-ink">What stands out</h2>
         <div className="grid gap-3 lg:grid-cols-2">
           <AntiSignatureCard data={antiSignature} />
-          <WhatChangedCard data={whatChanged} />
+          <WhatChangedCard data={whatChangedLocked ? null : whatChanged} locked={whatChangedLocked} />
           {patterns.weaknessPatterns[0] && (
             <Card variant="default" className={`flex flex-col justify-between gap-3 border-l-[3px] border-l-flag p-5 ${antiSignature?.topPhase && whatChanged ? "lg:col-span-2 sm:flex-row sm:items-center" : ""}`}>
               <div className="min-w-0">

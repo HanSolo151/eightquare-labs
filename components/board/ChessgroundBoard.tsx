@@ -119,7 +119,7 @@ export default function ChessgroundBoard({
   }, [fen, orientation, interactive, dests, lastMove]);
 
   const basePieces = ghostLayers?.length ? piecesBySquare(fen) : null;
-  return <div style={{ position: "relative", width: `min(${maxSize}px, 100%, 70vh)`, aspectRatio: "1 / 1", marginInline: "auto" }}>
+  return <div data-chessground-board="true" data-fen={fen} data-orientation={orientation} data-interactive={interactive ? "true" : "false"} style={{ position: "relative", width: `min(${maxSize}px, 100%, 70vh)`, aspectRatio: "1 / 1", marginInline: "auto", touchAction: interactive ? "none" : "auto" }}>
     <div ref={el} style={{ width: "100%", height: "100%" }} />
     {ghostLayers?.map((layer) => {
       const layerPieces = piecesBySquare(layer.fen);

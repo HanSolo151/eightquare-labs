@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Chess } from "chess.js";
 import type { Key } from "chessground/types";
@@ -9,6 +9,7 @@ import { evalFenMultiPv, type MultiPvLine } from "@/lib/eval/stockfishEngine";
 import type { DailyPuzzle as DailyPuzzleData } from "@/lib/puzzle/getDailyPuzzle";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
+import { trackClient } from "@/lib/analytics/client";
 
 type Status = "idle" | "checking" | "saving" | "correct" | "incorrect" | "error";
 const DAILY_PUZZLE_NEAR_EQUAL_CP = 25;
@@ -24,6 +25,7 @@ export default function DailyPuzzle({ puzzle }: { puzzle: DailyPuzzleData }) {
   const [prepareFailed, setPrepareFailed] = useState(false);
   const [preparedLines, setPreparedLines] = useState<MultiPvLine[] | null>(null);
   const [prepareAttempt, setPrepareAttempt] = useState(0);
+  const started = useRef(false);
 
   // Start the depth-16 MultiPV search as soon as this puzzle mounts, so a move
   // joins the prepared result instead of starting a search after the click.
@@ -56,6 +58,10 @@ export default function DailyPuzzle({ puzzle }: { puzzle: DailyPuzzleData }) {
     let move;
     try { move = chess.move({ from, to, promotion: "q" }); } catch { return; }
     if (!move) return;
+    if (!started.current) {
+      started.current = true;
+      void trackClient("daily_puzzle.started", { gameId: puzzle.gameId, ply: puzzle.ply });
+    }
     const playedUci = move.from + move.to + (move.promotion ?? "");
     setBoardFen(chess.fen());
     setStatus("checking");
@@ -114,7 +120,7 @@ export default function DailyPuzzle({ puzzle }: { puzzle: DailyPuzzleData }) {
         />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-ink">vs {puzzle.opponentUsername}</p>
-          <p className="text-[11px] text-ink-3 capitalize">{puzzle.playerColor} to move · Find the strongest continuation</p>
+          <p className="text-[11px] text-ink-3 capitalize">{puzzle.playerColor} to move · Find the strongest continuation{puzzle.tacticalSeed ? " · Tactical review" : ""}</p>
         </div>
       </div>
       <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] ${

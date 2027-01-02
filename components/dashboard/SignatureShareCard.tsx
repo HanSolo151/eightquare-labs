@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
+import PngDownloadButton from "@/components/share/PngDownloadButton";
 
 interface Props {
   username: string;
@@ -16,16 +17,18 @@ interface Props {
 
 export default function SignatureShareCard(props: Props) {
   const [open, setOpen] = useState(false);
+  const shareRef = useRef<HTMLElement>(null);
   return <>
     <Button type="button" onClick={() => setOpen(true)}>Create a share card</Button>
     {open && typeof document !== "undefined" && createPortal(
       <div className="signature-share-overlay fixed inset-0 z-[1200] overflow-y-auto bg-black/85 p-4 sm:p-8" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
         <Card as="section" variant="muted" className="mx-auto my-4 max-w-2xl bg-card p-5 text-ink sm:p-8">
           <div className="mb-5 flex justify-end gap-2 signature-share-controls">
+            <PngDownloadButton targetRef={shareRef} artifactType="signature" filename={`eightsquare-signature-${props.username}.png`} />
             <Button type="button" onClick={() => window.print()} variant="secondary">Print / save PDF</Button>
             <Button type="button" onClick={() => setOpen(false)}>Close</Button>
           </div>
-          <article className="signature-share-card">
+          <article ref={shareRef} className="signature-share-card rounded-xl bg-card p-5 text-ink sm:p-7">
             <p className="text-[10px] uppercase tracking-[0.28em] text-mute">EightSquare · Chess snapshot</p>
             <h2 className="mt-3 text-3xl font-semibold">{props.username}&apos;s chess profile</h2>
             <p className="mt-2 text-sm text-mute">Built from {props.evaluatedGames} evaluated games in a {props.games}-game archive.</p>

@@ -11,6 +11,7 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { BrandMark } from "@/components/Brand";
 import ThemeToggle from "@/components/dashboard/ThemeToggle";
+import PwaInstallPrompt from "@/components/dashboard/PwaInstallPrompt";
 
 export default function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
   return (
@@ -68,6 +69,7 @@ async function AuthenticatedDashboard({ children }: { children: ReactNode }) {
                 <span className="truncate">{session.user.name}</span>
               </span>
             )}
+            <PwaInstallPrompt />
             <ThemeToggle />
           </div>
         </div>

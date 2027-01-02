@@ -87,6 +87,7 @@ export interface EvalPoint {
   mateAfter: number | null;
   depth: number;             // search depth used
   bestMoveUci: string | null; // engine's top move from the position before this ply
+  source?: "lichess_cloud" | "lichess_export" | "server_stockfish" | "browser_deep_stockfish";
 }
 
 // --- Piece-activity profiling -----------------------------------------------

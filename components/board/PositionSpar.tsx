@@ -16,6 +16,9 @@ import ChessgroundBoard from "./ChessgroundBoard";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Pill from "@/components/ui/Pill";
+import MistakeNamed from "@/components/diagnosis/MistakeNamed";
+import type { MistakeDrill } from "@/lib/spar/mistakeDrill";
+import { cacheOfflineSparPosition, readOfflineSparPosition } from "@/lib/spar/offlineCache";
 
 interface SparBoardProps {
   fen: string;
@@ -60,6 +63,7 @@ export default function PositionSpar({
   inlineSpar = false,
   onOpenChange,
   boardClassName = "mx-auto w-full max-w-[480px] overflow-hidden rounded-lg border border-line bg-card p-1",
+  drill,
 }: {
   fen: string;
   humanColor: "white" | "black";
@@ -80,6 +84,7 @@ export default function PositionSpar({
   inlineSpar?: boolean;
   onOpenChange?: (open: boolean) => void;
   boardClassName?: string;
+  drill?: MistakeDrill | null;
 }) {
   const localMaia = useMaiaWorker(!inferOverride);
   const infer = inferOverride ?? localMaia.infer;
@@ -103,6 +108,7 @@ export default function PositionSpar({
   const [dests, setDests] = useState<Map<Key, Key[]> | undefined>();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resolutionMessage, setResolutionMessage] = useState<string | null>(null);
+  const [retryAvailable, setRetryAvailable] = useState(false);
   const resolutionAttemptedRef = useRef(false);
   const attemptRecordedRef = useRef(false);
   const maiaAbortRetriedRef = useRef(false);
@@ -119,6 +125,18 @@ export default function PositionSpar({
     prewarmMaia ? "warming" : "idle"
   );
   const [tierProfiles, setTierProfiles] = useState<{ openingTree: OpeningTree | null } | null>(null);
+  const savedEngineMoveSan = useMemo(() => {
+    if (!drill?.engineBetterMoveUci) return null;
+    const chess = new Chess(fen);
+    try {
+      const move = chess.move({
+        from: drill.engineBetterMoveUci.slice(0, 2),
+        to: drill.engineBetterMoveUci.slice(2, 4),
+        promotion: drill.engineBetterMoveUci.slice(4) || undefined,
+      });
+      return move?.san ?? null;
+    } catch { return null; }
+  }, [drill?.engineBetterMoveUci, fen]);
   const hasOpponent = !!opponentUsername && opponentUsername.toLowerCase() !== "anonymous";
   const tier = useMemo(() => hasOpponent ? resolveOpponentTier({
     effectiveRatingFires,
@@ -182,7 +200,7 @@ export default function PositionSpar({
     if (!resolution || attemptRecordedRef.current) return;
     attemptRecordedRef.current = true;
     try {
-      await fetch("/api/spar/attempt", {
+      const response = await fetch("/api/spar/attempt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -193,6 +211,9 @@ export default function PositionSpar({
           usedAssist: assistWasUsedRef.current,
         }),
       });
+      if (!response.ok) throw new Error("Could not save spar attempt.");
+      const result = await response.json() as { retryable?: boolean };
+      setRetryAvailable(result.retryable === true);
     } catch { /* attempt logging is best-effort */ }
   }
 
@@ -388,14 +409,36 @@ export default function PositionSpar({
   }
 
   async function startSpar() {
+    const gate = await fetch("/api/spar/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(resolution ?? {}) });
+    if (!gate.ok) {
+      const body = await gate.json().catch(() => ({})) as { error?: string };
+      setErrorMessage(body.error ?? "Today's free spar is used. Upgrade to Pro for unlimited spars.");
+      setStatus("error");
+      setOpen(true);
+      return;
+    }
     const session = ++sessionRef.current;
+    const cachedPosition = resolution && typeof navigator !== "undefined" && !navigator.onLine
+      ? await readOfflineSparPosition(resolution.gameId, resolution.ply)
+      : null;
     assistSessionRef.current++;
     assistWasUsedRef.current = false;
     setAssistLine(null);
     const selectedMode: SparMode = displayedMode === "mimic" && canMimic ? "mimic" : "maia";
     activeModeRef.current = selectedMode;
     setActiveSparMode(selectedMode);
-    const chess = new Chess(fen);
+    const chess = new Chess(cachedPosition?.fenBefore ?? fen);
+    if (resolution && drill) void cacheOfflineSparPosition({
+      gameId: resolution.gameId,
+      ply: resolution.ply,
+      fenBefore: drill.positionFen,
+      playerColor: humanColor,
+      opponentUsername: opponentUsername ?? "",
+      playerRating: humanRating,
+      opponentRating: maiaRating,
+      playedSan: drill.playedMoveSan,
+      engineBetterMoveUci: drill.engineBetterMoveUci,
+    });
     chessRef.current = chess;
     setSparFen(chess.fen());
     setLastMove(undefined);
@@ -403,6 +446,7 @@ export default function PositionSpar({
     setResolutionMessage(null);
     resolutionAttemptedRef.current = false;
     attemptRecordedRef.current = false;
+    setRetryAvailable(false);
     maiaAbortRetriedRef.current = false;
     setOpen(true);
     onOpenChange?.(true);
@@ -477,6 +521,7 @@ export default function PositionSpar({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="w-full">
             <p className="text-sm text-ink">Play this position</p>
+            {drill && <p className="mt-2 rounded-lg border border-line bg-sheet px-3 py-2 text-xs text-ink-2">{drill.confidencePrompt} You played <strong className="font-mono">{drill.playedMoveSan}</strong>. Saved engine move: <strong className="font-mono">{savedEngineMoveSan ?? "not available"}</strong>.</p>}
             <p className="mt-1 text-xs text-mute">Play Maia at a set rating, or mimic this opponent&apos;s actual opening — then it settles into rating-conditioned play.</p>
             {maiaWarmState === "warming" && <p className="mt-2 text-[10px] text-mute" aria-live="polite">Warming Maia’s local model in the background…</p>}
             {maiaWarmState === "unavailable" && <p className="mt-2 text-[10px] text-gold-ink/80">Maia could not prewarm; it will initialize when you start the spar.</p>}
@@ -523,7 +568,7 @@ export default function PositionSpar({
               {status === "game-over" && "Game over"}
             </p>
             <div className="flex gap-2">
-              {status === "error" && <Button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)}>Retry Maia</Button>}
+              {status === "error" && errorMessage?.includes("today's free spar") ? <Button href="/dashboard/upgrade">Upgrade to Pro</Button> : status === "error" && <Button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)}>Retry Maia</Button>}
               {status === "game-over" && <Button type="button" onClick={startSpar}>Restart from position</Button>}
             </div>
           </div>
@@ -532,6 +577,7 @@ export default function PositionSpar({
             {resolutionMessage.startsWith("Could not save") && <Button type="button" variant="ghost" onClick={() => void saveResolution(chessRef.current?.isDraw() ? "draw" : "win")} className="underline">Retry save</Button>}
           </div>}
           {styleNotice && <p className="text-[11px] leading-5 text-gold-ink/80">{styleNotice}</p>}
+          {status === "game-over" && <MistakeNamed positionId={resolution ? `${resolution.gameId}:${resolution.ply}` : `fen:${fen.slice(0, 24)}`} context="spar" />}
         </div>
       )}
       </Card>}
@@ -575,8 +621,9 @@ export default function PositionSpar({
               {status === "error" && (errorMessage ?? "Maia could not move.")}
               {status === "game-over" && "Game over"}
             </p>
-            {status === "error" && <Button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)}>Retry Maia</Button>}
+            {status === "error" && errorMessage?.includes("today's free spar") ? <Button href="/dashboard/upgrade">Upgrade to Pro</Button> : status === "error" && <Button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)}>Retry Maia</Button>}
             {status === "game-over" && <Button type="button" onClick={startSpar}>Restart from position</Button>}
+            {status === "game-over" && retryAvailable && <Button type="button" variant="primary" onClick={startSpar}>Retry this position</Button>}
             {resolution && resolutionMessage && <div className="flex flex-wrap items-center gap-3 text-[11px] text-mute" aria-live="polite"><span>{resolutionMessage}</span>{resolutionMessage.startsWith("Could not save") && <Button type="button" variant="ghost" onClick={() => void saveResolution(chessRef.current?.isDraw() ? "draw" : "win")} className="underline">Retry save</Button>}</div>}
             {styleNotice && <p className="text-[11px] leading-5 text-gold-ink/80">{styleNotice}</p>}
           </div>
@@ -625,13 +672,15 @@ export default function PositionSpar({
                   {status === "error" && (errorMessage ?? "Maia could not move.")}
                   {status === "game-over" && "Game over"}
                 </p>
-                {status === "error" && <Button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)}>Retry Maia</Button>}
+                {status === "error" && errorMessage?.includes("today's free spar") ? <Button href="/dashboard/upgrade">Upgrade to Pro</Button> : status === "error" && <Button type="button" onClick={() => chessRef.current && void playMaia(chessRef.current, sessionRef.current)}>Retry Maia</Button>}
                 {status === "game-over" && <Button type="button" onClick={startSpar}>Restart from position</Button>}
+                {status === "game-over" && retryAvailable && <Button type="button" variant="primary" onClick={startSpar}>Retry this position</Button>}
                 {resolution && resolutionMessage && <div className="flex flex-wrap items-center gap-3 text-[11px] text-mute" aria-live="polite">
                   <span>{resolutionMessage}</span>
                   {resolutionMessage.startsWith("Could not save") && <Button type="button" variant="ghost" onClick={() => void saveResolution(chessRef.current?.isDraw() ? "draw" : "win")} className="underline">Retry save</Button>}
                 </div>}
                 {styleNotice && <p className="text-[11px] leading-5 text-gold-ink/80">{styleNotice}</p>}
+                {status === "game-over" && <MistakeNamed positionId={resolution ? `${resolution.gameId}:${resolution.ply}` : `fen:${fen.slice(0, 24)}`} context="spar" />}
               </div>
             </Card>
           </div>

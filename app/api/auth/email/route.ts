@@ -18,6 +18,10 @@ export async function POST(req: NextRequest) {
   if (!EMAIL_PATTERN.test(email) || email.length > 254) {
     return NextResponse.json({ error: "enter a valid email address" }, { status: 400 });
   }
+  const requestedCallback = typeof (body as { callbackUrl?: unknown })?.callbackUrl === "string"
+    ? (body as { callbackUrl: string }).callbackUrl
+    : "/dashboard/home";
+  const callbackUrl = requestedCallback === "/claim/diagnosis" ? requestedCallback : "/dashboard/home";
 
   // Cheap per-email cooldown so the endpoint can't be used to spam a victim's
   // inbox. Always returns ok — never reveals whether an account exists.
@@ -28,7 +32,7 @@ export async function POST(req: NextRequest) {
   if (recent) return NextResponse.json({ ok: true });
 
   try {
-    const { devLink } = await createMagicLink(email);
+    const { devLink } = await createMagicLink(email, callbackUrl);
     return NextResponse.json({ ok: true, ...(devLink ? { devLink } : {}) });
   } catch (error) {
     console.error("Magic link send failed:", error);

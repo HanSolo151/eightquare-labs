@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { fetchGames, LichessFetchError } from "@/lib/lichess/fetchGames";
 import { parseGames } from "@/lib/lichess/parseGame";
 import { fetchChessComGames } from "@/lib/chesscom/fetchGames";
 import type { ParsedGame } from "@/types";
 import type { ChessAccount, User } from "@prisma/client";
+import { track } from "@/lib/analytics/track";
 
 export type SyncResult =
   | {
@@ -37,7 +39,7 @@ async function fetchGamePages(opts: {
     const remaining = opts.maxGames === null ? SYNC_PAGE_SIZE : opts.maxGames - games.length;
     const pageSize = Math.min(SYNC_PAGE_SIZE, remaining);
     if (pageSize <= 0) break;
-    const page = await fetchGames({ username: opts.username, max: pageSize, since: opts.since, until });
+    const page = await fetchGames({ username: opts.username, max: pageSize, since: opts.since, until, evals: true });
     games.push(...page);
     if (page.length < pageSize) break;
 
@@ -52,7 +54,8 @@ async function fetchGamePages(opts: {
 
 async function persistParsedGames(
   userId: string,
-  games: ParsedGame[]
+  games: ParsedGame[],
+  rawLichessGames?: Awaited<ReturnType<typeof fetchGames>>,
 ): Promise<number> {
   if (games.length === 0) return 0;
   return prisma.$transaction(async (tx) => {
@@ -67,6 +70,7 @@ async function persistParsedGames(
         opponentUsername: game.opponentUsername,
         opponentRating: game.opponentRating,
         playerRating: game.playerRating,
+        userRatingAtTime: game.playerRating,
         moves: game.moves,
         clocks: game.clocks ?? undefined,
         clockInitialSec: game.clockInitialSec ?? null,
@@ -74,6 +78,7 @@ async function persistParsedGames(
         openingName: game.openingName,
         openingEco: game.openingEco,
         result: game.result,
+        lossTaggedAt: game.result === "loss" ? new Date() : null,
         rated: game.rated,
         speed: game.speed,
         lichessCreatedAt: game.createdAt ? new Date(game.createdAt) : null,
@@ -87,13 +92,32 @@ async function persistParsedGames(
     if (gameIds.length > 0) {
       const storedGames = await tx.game.findMany({
         where: { userId, lichessGameId: { in: gameIds } },
-        select: { id: true },
+        select: { id: true, result: true, lichessGameId: true },
       });
       if (storedGames.length > 0) {
         await tx.vanityEvaluationJob.createMany({
-          data: storedGames.map((game) => ({ userId, gameId: game.id })),
+          data: storedGames.map((game) => ({ userId, gameId: game.id, priority: game.result === "loss" ? 100 : 0 })),
           skipDuplicates: true,
         });
+        if (rawLichessGames) {
+          const rawById = new Map(rawLichessGames.map((raw) => [raw.id, raw]));
+          for (const stored of storedGames) {
+            const raw = rawById.get(stored.lichessGameId);
+            if (!raw || !Array.isArray(raw.analysis)) continue;
+            const existingEval = await tx.gameEval.findUnique({ where: { gameId: stored.id }, select: { gameId: true } });
+            if (existingEval) {
+              await tx.gameEval.update({ where: { gameId: stored.id }, data: { exportAnalysis: raw.analysis as Prisma.InputJsonValue } });
+            } else {
+              await tx.gameEval.create({ data: {
+                gameId: stored.id,
+                points: [] as unknown as Prisma.InputJsonValue,
+                exportAnalysis: raw.analysis as Prisma.InputJsonValue,
+                engineVersion: "lichess-export-positions-v1",
+                source: "lichess_export",
+              } });
+            }
+          }
+        }
       }
     }
     return inserted.count;
@@ -110,7 +134,7 @@ async function syncLichessGames(
   user: UserWithAccounts,
   account: ChessAccount | null,
   opts: { skipIncremental?: boolean }
-): Promise<{ inserted: number; backfillComplete: boolean; newestTimestamp: number }> {
+): Promise<{ inserted: number; fetched: number; backfillComplete: boolean; newestTimestamp: number }> {
   const username = account?.username ?? user.username;
   const state: LichessSyncState = account
     ? {
@@ -165,7 +189,7 @@ async function syncLichessGames(
     backfillComplete = history.length < HISTORY_BACKFILL_BATCH_SIZE;
   }
   const games = parseGames(raw, username);
-  const inserted = await persistParsedGames(user.id, games);
+  const inserted = await persistParsedGames(user.id, games, raw);
 
   const newestTimestamp = games.reduce(
     (newest, game) => (game.createdAt && game.createdAt > newest ? game.createdAt : newest),
@@ -176,7 +200,7 @@ async function syncLichessGames(
     backfillComplete,
   });
 
-  return { inserted, backfillComplete, newestTimestamp };
+  return { inserted, fetched: raw.length, backfillComplete, newestTimestamp };
 }
 
 interface ChessSyncState {
@@ -189,9 +213,9 @@ interface ChessSyncState {
 async function syncChessComGames(
   user: UserWithAccounts,
   account: ChessAccount | null
-): Promise<{ inserted: number; backfillComplete: boolean }> {
+): Promise<{ inserted: number; fetched: number; backfillComplete: boolean }> {
   const username = account?.platformId ?? user.chessComUsername;
-  if (!username) return { inserted: 0, backfillComplete: true };
+  if (!username) return { inserted: 0, fetched: 0, backfillComplete: true };
 
   const state: ChessSyncState = account
     ? {
@@ -224,7 +248,7 @@ async function syncChessComGames(
     const batch = await fetchChessComGames(username, HISTORY_BACKFILL_BATCH_SIZE);
     const inserted = await persistParsedGames(user.id, batch.games);
     await state.persist({ cursor: null, backfillComplete: true, lastSyncedAt: new Date() });
-    return { inserted, backfillComplete: true };
+    return { inserted, fetched: batch.games.length, backfillComplete: true };
   }
 
   const chessBatch = await fetchChessComGames(username, HISTORY_BACKFILL_BATCH_SIZE, state.cursor ?? undefined);
@@ -235,7 +259,7 @@ async function syncChessComGames(
     backfillComplete,
     lastSyncedAt: new Date(),
   });
-  return { inserted, backfillComplete };
+  return { inserted, fetched: chessBatch.games.length, backfillComplete };
 }
 
 /**
@@ -247,6 +271,7 @@ export async function runSync(
   userId: string,
   opts: { force?: boolean; skipIncremental?: boolean } = {}
 ): Promise<SyncResult> {
+  const startedAt = Date.now();
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -258,6 +283,7 @@ export async function runSync(
       const msSinceLastSync = Date.now() - user.lastSyncedAt.getTime();
       if (msSinceLastSync < MIN_SYNC_INTERVAL_MS) {
         const totalGames = await prisma.game.count({ where: { userId: user.id } });
+        await track("sync.completed", { gamesFetched: 0, lossesTagged: 0, durationMs: Date.now() - startedAt }, user.id);
         return {
           ok: true,
           synced: 0,
@@ -277,6 +303,7 @@ export async function runSync(
     const chessTarget = chessAccount ?? (user.chessComUsername ? null : undefined);
 
     let synced = 0;
+    let gamesFetched = 0;
     let lichessBackfillComplete = user.historyBackfillComplete;
     let chessBackfillComplete = user.chessComBackfillComplete;
     let newestLichessTimestamp = user.lastGameCreatedAt?.getTime() ?? 0;
@@ -290,6 +317,7 @@ export async function runSync(
     if (doLichess) {
       const result = await syncLichessGames(user, lichessAccount ?? null, { skipIncremental: opts.skipIncremental });
       synced += result.inserted;
+      gamesFetched += result.fetched;
       lichessBackfillComplete = result.backfillComplete;
       newestLichessTimestamp = Math.max(newestLichessTimestamp, result.newestTimestamp);
     }
@@ -297,6 +325,7 @@ export async function runSync(
     if (doChess) {
       const result = await syncChessComGames(user, chessAccount ?? null);
       synced += result.inserted;
+      gamesFetched += result.fetched;
       chessBackfillComplete = result.backfillComplete;
     }
 
@@ -311,6 +340,9 @@ export async function runSync(
       select: { lastGameCreatedAt: true },
     });
     const totalGames = await prisma.game.count({ where: { userId: user.id } });
+    const lossesTagged = await prisma.game.count({
+      where: { userId: user.id, lossTaggedAt: { gte: new Date(startedAt) } },
+    });
 
     if (synced === 0 && !lichessBackfillComplete) {
       // Avoid retrying the same unparseable/duplicate page forever.
@@ -327,6 +359,8 @@ export async function runSync(
     if (doChess) completedSources.push(chessBackfillComplete);
     const allSourcesComplete = completedSources.every(Boolean);
 
+    await track("sync.completed", { gamesFetched, lossesTagged, durationMs: Date.now() - startedAt }, user.id);
+
     return {
       ok: true,
       synced,
@@ -340,6 +374,9 @@ export async function runSync(
     console.error("Game sync failed:", err);
     if (err instanceof LichessFetchError && err.isCloudflareChallenge) {
       return { ok: false, error: err.message, status: 502 };
+    }
+    if (err instanceof LichessFetchError) {
+      return { ok: false, error: err.message, status: err.status };
     }
     return { ok: false, error: "sync failed" };
   }

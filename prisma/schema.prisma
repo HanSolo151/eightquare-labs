@@ -16,59 +16,66 @@ datasource db {
 // --- Auth -------------------------------------------------------------
 
 model User {
-  id                String    @id @default(cuid())
-  email             String?   @unique // Primary durable identity (Google/Email sign-in)
-  lichessId         String?   @unique // Legacy Lichess account id — stable, unlike username
-  username          String // Display username (Lichess legacy or account name)
-  chessComUsername  String? // Legacy; superseded by ChessAccount rows
-  historyProviders  String   @default("lichess")
-  plan              String    @default("free")
-  accessToken       String? // AES-GCM encrypted; derived key requires stable AUTH_SECRET
-  refreshToken      String? // AES-GCM encrypted; derived key requires stable AUTH_SECRET
-  tokenExpiresAt    DateTime?
-  lastSyncedAt      DateTime?
-  lastGameCreatedAt DateTime? // watermark for incremental sync
-  historyBackfillComplete Boolean @default(false)
-  chessComLastSyncedAt DateTime?
-  chessComBackfillComplete Boolean @default(false)
-  chessComBackfillCursor String?
-  createdAt         DateTime  @default(now())
+  id                       String    @id @default(cuid())
+  email                    String?   @unique // Primary durable identity (Google/Email sign-in)
+  lichessId                String?   @unique // Legacy Lichess account id — stable, unlike username
+  username                 String // Display username (Lichess legacy or account name)
+  chessComUsername         String? // Legacy; superseded by ChessAccount rows
+  historyProviders         String    @default("lichess")
+  plan                     String    @default("free")
+  stripeCustomerId         String?   @unique
+  stripeSubscriptionId     String?   @unique
+  digestUnsubscribedAt     DateTime?
+  accessToken              String? // AES-GCM encrypted; derived key requires stable AUTH_SECRET
+  refreshToken             String? // AES-GCM encrypted; derived key requires stable AUTH_SECRET
+  tokenExpiresAt           DateTime?
+  lastSyncedAt             DateTime?
+  lastActiveAt             DateTime?
+  day7RetentionTrackedAt   DateTime?
+  lastGameCreatedAt        DateTime? // watermark for incremental sync
+  historyBackfillComplete  Boolean   @default(false)
+  chessComLastSyncedAt     DateTime?
+  chessComBackfillComplete Boolean   @default(false)
+  chessComBackfillCursor   String?
+  createdAt                DateTime  @default(now())
 
-  games                  Game[]
-  chessAccounts          ChessAccount[]
-  profile                PlayerProfile?
-  weaknessProfile        WeaknessProfileRow?
-  biasProfile            BiasProfile?
-  dailyPuzzleStates      DailyPuzzleState[]
-  resolvedSparPositions  ResolvedSparPosition[]
-  vanityEvaluationJobs   VanityEvaluationJob[]
-  gameContinuations      GameContinuation[]
-  sparAttempts           SparAttempt[]
-  styleSnapshots         StyleSnapshot[]
+  games                 Game[]
+  chessAccounts         ChessAccount[]
+  profile               PlayerProfile?
+  weaknessProfile       WeaknessProfileRow?
+  biasProfile           BiasProfile?
+  dailyPuzzleStates     DailyPuzzleState[]
+  resolvedSparPositions ResolvedSparPosition[]
+  vanityEvaluationJobs  VanityEvaluationJob[]
+  gameContinuations     GameContinuation[]
+  sparAttempts          SparAttempt[]
+  styleSnapshots        StyleSnapshot[]
+  analyticsEvents       AnalyticsEvent[]
+  claimedDiagnosis      ClaimedDiagnosis?
 }
 
 // Bound chess-platform identities. A User signs in once (Google/Email) and
 // links Lichess via OAuth and/or Chess.com via profile challenge verification.
 // Lichess OAuth tokens live here (encrypted); Chess.com needs no token.
 model ChessAccount {
-  id              String    @id @default(cuid())
-  userId          String
-  provider        String    // "lichess" | "chesscom"
-  platformId      String    // stable Lichess ID or lowercase Chess.com username
-  username        String    // display username
-  accessTokenEnc  String?   // AES-GCM encrypted token (Lichess)
-  refreshTokenEnc String?
-  isVerified      Boolean   @default(false)
-  syncWatermark   DateTime?
-  backfillComplete Boolean  @default(false)
-  backfillCursor  String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  userId           String
+  provider         String // "lichess" | "chesscom"
+  platformId       String // stable Lichess ID or lowercase Chess.com username
+  username         String // display username
+  accessTokenEnc   String? // AES-GCM encrypted token (Lichess)
+  refreshTokenEnc  String?
+  isVerified       Boolean   @default(false)
+  syncWatermark    DateTime?
+  backfillComplete Boolean   @default(false)
+  backfillCursor   String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, platformId]) // Prevent two users from claiming the same chess account
-  @@unique([userId, provider])     // Max 1 Lichess and 1 Chess.com account per user
+  @@unique([userId, provider]) // Max 1 Lichess and 1 Chess.com account per user
 }
 
 model EmailLoginToken {
@@ -87,7 +94,7 @@ model EmailLoginToken {
 model Game {
   id            String @id @default(cuid()) // Internal database identity
   lichessGameId String // External game id; unique per account because games can be shared
-  source         String @default("lichess")
+  source        String @default("lichess")
   userId        String
   user          User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -95,6 +102,7 @@ model Game {
   opponentUsername  String
   opponentRating    Int?
   playerRating      Int?
+  userRatingAtTime  Int?
   moves             Json
   clocks            Json?
   clockInitialSec   Float?
@@ -105,8 +113,10 @@ model Game {
   rated             Boolean
   speed             String?
   lichessCreatedAt  DateTime?
+  lossTaggedAt      DateTime?
 
   eval                  GameEval?
+  criticalEvals         CriticalMoveEval[]
   flags                 FlaggedMove[]
   resolvedSparPositions ResolvedSparPosition[]
   vanityEvaluationJob   VanityEvaluationJob?
@@ -124,8 +134,26 @@ model GameEval {
   gameId        String   @id
   game          Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
   points        Json
+  exportAnalysis Json?
   engineVersion String
+  source        String   @default("unknown")
   evaluatedAt   DateTime @default(now())
+}
+
+model CriticalMoveEval {
+  gameId      String
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  ply         Int
+  cpBefore    Float?
+  cpAfter     Float?
+  mateBefore  Int?
+  mateAfter   Int?
+  depth       Int
+  bestMoveUci String?
+  source      String
+  evaluatedAt DateTime @default(now())
+
+  @@id([gameId, ply])
 }
 
 model FlaggedMove {
@@ -289,12 +317,15 @@ model SparAttempt {
   gameId     String
   game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
   ply        Int
-  outcome    String   // win | draw | loss
+  outcome    String // win | draw | loss
   plies      Int      @default(0)
   usedAssist Boolean  @default(false)
+  nextReviewAt DateTime?
   createdAt  DateTime @default(now())
 
-  @@index([userId])
+  @@index([userId, createdAt])
+  @@index([userId, nextReviewAt])
+  @@index([userId, gameId, ply, createdAt])
   @@index([gameId])
 }
 
@@ -350,6 +381,7 @@ model VanityEvaluationJob {
   userId      String
   gameId      String    @unique
   status      String    @default("queued") // queued | processing | complete | failed
+  priority    Int       @default(0)
   attempts    Int       @default(0)
   availableAt DateTime  @default(now())
   lockedAt    DateTime?
@@ -362,5 +394,29 @@ model VanityEvaluationJob {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@index([status, availableAt])
+  @@index([status, priority, availableAt])
   @@index([userId, status])
+}
+
+// Product-loop events are append-only and may be anonymous before a user
+// claims an insight. Keep properties compact and avoid storing game payloads.
+model AnalyticsEvent {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  event      String
+  properties Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([event, createdAt])
+  @@index([userId, createdAt])
+}
+
+model ClaimedDiagnosis {
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lichessUsername String
+  insight         Json
+  analyzedAt      DateTime
+  claimedAt       DateTime @default(now())
 }

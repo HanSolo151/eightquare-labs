@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Board3D from "@/components/board3d/Board3D";
+import dynamic from "next/dynamic";
+import type { Key } from "chessground/types";
+import ChessgroundBoard from "@/components/board/ChessgroundBoard";
 import type { SignatureGame } from "@/lib/signature/getSignatureGame";
 import { signatureFlagByStep, signatureMoveDelay, signatureMoveGlide } from "@/lib/signature/playback";
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+const Board3D = dynamic(() => import("@/components/board3d/Board3D"));
 
 function Sparkline({ plies, step }: { plies: SignatureGame["plies"]; step: number }) {
   const { path, area, zeroY, points } = useMemo(() => {
@@ -40,7 +43,16 @@ export default function SignatureGameRender({ game }: { game: SignatureGame }) {
   const totalPlies = game.plies.length;
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [desktop3D, setDesktop3D] = useState(false);
   const finished = step >= totalPlies;
+
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 768px)");
+    const update = () => setDesktop3D(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   // Flag squares are sticky: once the clock flag drops it stays on the board.
   const flagByStep = useMemo(() => signatureFlagByStep(game), [game]);
@@ -74,7 +86,7 @@ export default function SignatureGameRender({ game }: { game: SignatureGame }) {
 
   return <div className="grid items-start gap-6 wide:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] wide:gap-8">
     <figure className="board-fit wide:!ml-0 [--board-room:15rem]">
-      <Board3D
+      {desktop3D ? <Board3D
         fen={position.fen}
         orientation={game.playerColor}
         lastMove={position.lastMove}
@@ -85,7 +97,7 @@ export default function SignatureGameRender({ game }: { game: SignatureGame }) {
         label={step === 0
           ? `${game.openingName ?? "Game"} vs ${game.opponentUsername}, start position`
           : `${moveNumber}${step % 2 === 1 ? "." : "…"} ${currentPly?.san} vs ${game.opponentUsername}`}
-      />
+      /> : <ChessgroundBoard fen={position.fen} orientation={game.playerColor} lastMove={position.lastMove as [Key, Key] | undefined} maxSize={480} />}
       <figcaption className="mt-3 flex items-center gap-3">
         <button type="button" onClick={() => {
           if (finished) { setStep(0); setPlaying(true); return; }

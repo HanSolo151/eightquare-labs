@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
+import { archiveCutoff } from "@/lib/billing/limits";
 
 export const DASHBOARD_GAMES_PAGE_SIZE = 20;
 
@@ -42,6 +43,7 @@ export interface DashboardGamesData {
   totalGames: number;
   totalPages: number;
   evaluatedGames: number;
+  archiveLimited: boolean;
 }
 
 /** Paged, account-scoped read model for the dashboard Games screen. */
@@ -53,9 +55,12 @@ export async function getGamesData(
   source: SourceFilter = "all",
 ): Promise<DashboardGamesData> {
   const page = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { plan: true } });
+  const cutoff = archiveCutoff(user?.plan ?? "free");
   const where = {
     userId,
     ...gameSourceWhere(source),
+    ...(cutoff ? { OR: [{ lichessCreatedAt: { gte: cutoff } }, { lichessCreatedAt: null, createdAt: { gte: cutoff } }] } : {}),
     ...(filter?.gameIds ? { id: { in: filter.gameIds } } : {}),
     ...(filter?.openingEco ? { openingEco: filter.openingEco } : {}),
     ...(filter?.severity || filter?.phase || filter?.flaggedOnly
@@ -142,5 +147,5 @@ export async function getGamesData(
     flags: row.flags,
   }));
 
-  return { games, page: safePage, pageSize: DASHBOARD_GAMES_PAGE_SIZE, totalGames, totalPages, evaluatedGames };
+  return { games, page: safePage, pageSize: DASHBOARD_GAMES_PAGE_SIZE, totalGames, totalPages, evaluatedGames, archiveLimited: cutoff !== null };
 }

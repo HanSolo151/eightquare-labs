@@ -1,0 +1,10 @@
+import { archiveCutoff, dailySparLimitReached, isProFeatureAllowed, shouldLockWhatChanged } from "../lib/billing/limits";
+import { transitionForStripeEvent } from "../lib/billing/stripeTransitions";
+const features = ["full_archive", "unlimited_spar", "spaced_queue", "what_changed_longitudinal", "weekly_digest"] as const;
+for (const feature of features) if (isProFeatureAllowed("free", feature) || !isProFeatureAllowed("pro", feature)) throw new Error(`gate failed for ${feature}`);
+if (!isProFeatureAllowed("free", "auto_sync")) throw new Error("auto sync must remain ungated");
+if (dailySparLimitReached("free", 0) || !dailySparLimitReached("free", 1) || dailySparLimitReached("pro", 5)) throw new Error("daily spar limit failed");
+const now = new Date("2027-01-02T12:00:00.000Z");
+if (archiveCutoff("free", now)?.toISOString() !== "2026-12-26T12:00:00.000Z" || archiveCutoff("pro", now) !== null || !shouldLockWhatChanged("free", "claim") || shouldLockWhatChanged("free", "cold_start")) throw new Error("archive or What Changed gate failed");
+if (transitionForStripeEvent("checkout.session.completed")?.plan !== "pro" || transitionForStripeEvent("customer.subscription.deleted")?.plan !== "free" || transitionForStripeEvent("customer.subscription.updated", "past_due")?.plan !== "free") throw new Error("Stripe transitions failed");
+console.log("billing gates and Stripe transitions passed");

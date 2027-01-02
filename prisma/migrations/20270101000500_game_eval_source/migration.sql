@@ -1,0 +1,1 @@
+ALTER TABLE "GameEval" ADD COLUMN "source" TEXT NOT NULL DEFAULT 'unknown';

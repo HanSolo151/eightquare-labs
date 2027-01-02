@@ -13,6 +13,7 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     userId?: string;
+    userIdCheckedAt?: number;
     username?: string;
     plan?: string;
     providerAccountId?: string;

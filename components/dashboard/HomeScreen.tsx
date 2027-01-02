@@ -14,6 +14,9 @@ import DailyPuzzle from "@/components/dashboard/DailyPuzzle";
 import BlindSpotHeatmap, { gamesHref } from "@/components/dashboard/BlindSpotHeatmap";
 import PrepTimeline from "@/components/dashboard/PrepTimeline";
 import SignatureGameEmbed from "@/components/dashboard/SignatureGameEmbed";
+import AutopsyHero, { type AutopsyHeroData } from "@/components/dashboard/AutopsyHero";
+import WhatChangedCard from "@/components/dashboard/WhatChangedCard";
+import type { WhatChanged } from "@/lib/dashboard/getSignatureSignals";
 import type { JourneyEvent } from "@/lib/dashboard/getJourneyEvents";
 
 interface HomeSummary {
@@ -23,6 +26,7 @@ interface HomeSummary {
   todayResolvedCount: number;
   totalGames: number;
   evaluatedGames: number;
+  pendingEvaluationJobs: number;
   recentGames: Array<{
     gameId: string;
     opponentUsername: string;
@@ -32,6 +36,9 @@ interface HomeSummary {
   }>;
   dailyPuzzle: DailyPuzzleData | null;
   dailyTrackingAvailable: boolean;
+  hasFlaggedPositions: boolean;
+  autopsyHero: AutopsyHeroData | null;
+  whatChanged: WhatChanged | null;
   journeyEvents: JourneyEvent[];
 }
 
@@ -138,6 +145,11 @@ export default function HomeScreen({ userId }: { userId: string }) {
     />
     {error && <p role="alert" className="rounded-lg border border-flag/30 bg-flag-wash px-4 py-2.5 text-xs font-medium text-flag">{error}</p>}
 
+    {summary && <section aria-label="Post-game autopsy" className="space-y-3">
+      <AutopsyHero data={summary.autopsyHero} />
+      <WhatChangedCard data={summary.whatChanged} />
+    </section>}
+
     {summary && <section aria-label="Today at a glance" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard
         label="Daily streak"
@@ -189,7 +201,12 @@ export default function HomeScreen({ userId }: { userId: string }) {
             ? <Callout role="status" tone="primary" label="Daily puzzle">is getting a tune-up — positions from your saved games are still in Practice.</Callout>
             : summary.dailyPuzzle
               ? <DailyPuzzle key={`${summary.dailyPuzzle.gameId}:${summary.dailyPuzzle.ply}`} puzzle={summary.dailyPuzzle} />
-              : <Card variant="dashed" className="px-6 py-10 text-center">
+              : !summary.hasFlaggedPositions
+                ? <Card variant="dashed" className="px-6 py-10 text-center">
+                    <p className="text-base font-semibold text-ink">No flagged positions yet.</p>
+                    <p className="mx-auto mt-2 max-w-md text-sm text-ink-2">Run a game review on desktop to create your first practice position. Your daily loop will be ready here afterward.</p>
+                  </Card>
+                : <Card variant="dashed" className="px-6 py-10 text-center">
                   <p className="text-base font-semibold text-ink">That&apos;s today&apos;s position explored.</p>
                   <p className="mx-auto mt-2 max-w-md text-sm text-ink-2">Come back tomorrow for another, or replay a flagged moment from the queue.</p>
                 </Card>}
@@ -222,9 +239,9 @@ export default function HomeScreen({ userId }: { userId: string }) {
               <span className="shrink-0 text-xs font-medium text-ink-3 transition-transform group-hover:translate-x-0.5 group-hover:text-baize">Review →</span>
             </Link>;
           })}
-        </Card> : summary && summary.totalGames > 0
-          ? <Card variant="muted" className="p-5 text-sm text-ink-3">Nothing flagged yet — either your games are clean or analysis is still running.</Card>
-          : <Card variant="muted" className="p-5 text-sm text-ink-3">Your games will fill this queue as they&apos;re analyzed.</Card>}
+        </Card> : summary && (summary.pendingEvaluationJobs > 0 || summary.evaluatedGames < summary.totalGames || summary.totalGames === 0)
+          ? <Card variant="muted" className="p-5 text-sm text-ink-3"><span className="font-medium text-ink">Sync pending.</span> Your latest games and loss analysis will appear here when they&apos;re ready.</Card>
+          : <Card variant="muted" className="p-5 text-sm text-ink-3">Nothing flagged yet — your analyzed games have no review moments.</Card>}
       </section>
       </div>
 

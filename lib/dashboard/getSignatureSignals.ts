@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { gameSourceWhere, type SourceFilter } from "@/lib/dashboard/sourceFilter";
 import type { EvalPoint, WeaknessPattern } from "@/types";
 import { toPlayerPerspective } from "@/lib/eval/toPlayerPerspective";
+import { deriveWhatChanged, WHAT_CHANGED_MIN_GAMES_PER_WINDOW, WHAT_CHANGED_WINDOW_DAYS, type WhatChanged } from "@/lib/dashboard/whatChanged";
 
 const CP_TREND_THRESHOLD = 25;
 
@@ -514,70 +515,64 @@ export async function getAntiSignature(userId: string, source: SourceFilter = "a
 }
 
 // --- What Changed -----------------------------------------------------------
-// Fires only when a flag type disappears between two recent windows of games.
+// Compare the last 14 days with the prior 14 days, with a 10-game floor on each.
 
-export interface WhatChanged {
-  flagType: string;
-  label: string;
-  priorCount: number;
-  recentCount: number;
-  windowGames: number;
-}
+export { type WhatChanged } from "@/lib/dashboard/whatChanged";
 
-const WHAT_CHANGED_WINDOW = 40;
-const WHAT_CHANGED_MIN_PRIOR = 3;
-
-const FLAG_TYPE_LABELS: Record<string, string> = {
-  decision_error: "decision errors",
-  evaluation_cascade: "evaluation cascades",
-  collapse: "collapses",
-  pattern_repeat: "repeated patterns",
-  tilt_cascade: "tilt cascades",
-  time_paradox: "time-pressure flags",
-};
-
-export async function getWhatChanged(userId: string, source: SourceFilter = "all"): Promise<WhatChanged | null> {
+export async function getWhatChanged(userId: string, source: SourceFilter = "all"): Promise<WhatChanged> {
   const sourceWhere = gameSourceWhere(source);
-  const games = await prisma.game.findMany({
-    where: { userId, ...sourceWhere },
-    orderBy: [{ lichessCreatedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-    take: WHAT_CHANGED_WINDOW * 2,
-    select: { id: true, playerColor: true },
-  });
-  if (games.length < WHAT_CHANGED_WINDOW * 2) return null;
+  const now = new Date();
+  const recentStart = new Date(now.getTime() - WHAT_CHANGED_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const priorStart = new Date(now.getTime() - WHAT_CHANGED_WINDOW_DAYS * 2 * 24 * 60 * 60 * 1000);
+  const [totalGames, windowGames] = await Promise.all([
+    prisma.game.count({ where: { userId, ...sourceWhere } }),
+    prisma.game.findMany({
+      where: {
+        userId,
+        ...sourceWhere,
+        OR: [
+          { lichessCreatedAt: { gte: priorStart } },
+          { lichessCreatedAt: null, createdAt: { gte: priorStart } },
+        ],
+      },
+      select: { id: true, playerColor: true, lichessCreatedAt: true, createdAt: true },
+    }),
+  ]);
 
-  const recentIds = new Set(games.slice(0, WHAT_CHANGED_WINDOW).map((game) => game.id));
-  const priorIds = new Set(games.slice(WHAT_CHANGED_WINDOW).map((game) => game.id));
-  const colorByGameId = new Map(games.map((game) => [game.id, game.playerColor]));
+  const allGames = totalGames < WHAT_CHANGED_MIN_GAMES_PER_WINDOW
+    ? await prisma.game.findMany({ where: { userId, ...sourceWhere }, select: { id: true, playerColor: true, lichessCreatedAt: true, createdAt: true } })
+    : windowGames;
+  const recentIds = new Set<string>();
+  const priorIds = new Set<string>();
+  const colorByGameId = new Map(allGames.map((game) => [game.id, game.playerColor]));
+  for (const game of allGames) {
+    const playedAt = game.lichessCreatedAt ?? game.createdAt;
+    if (playedAt > now || playedAt < priorStart) continue;
+    if (playedAt >= recentStart) recentIds.add(game.id);
+    else priorIds.add(game.id);
+  }
 
-  const flags = await prisma.flaggedMove.findMany({
-    where: { gameId: { in: [...recentIds, ...priorIds] } },
-    select: { gameId: true, flagType: true, color: true },
-  });
-
-  const counts = new Map<string, { recent: number; prior: number }>();
+  const flags = recentIds.size + priorIds.size > 0
+    ? await prisma.flaggedMove.findMany({
+      where: { gameId: { in: [...recentIds, ...priorIds] } },
+      select: { gameId: true, flagType: true, color: true },
+    })
+    : [];
+  const behaviorCounts = new Map<string, { recent: number; prior: number }>();
   for (const flag of flags) {
     if (flag.color !== colorByGameId.get(flag.gameId)) continue;
-    const bucket = counts.get(flag.flagType) ?? { recent: 0, prior: 0 };
+    const bucket = behaviorCounts.get(flag.flagType) ?? { recent: 0, prior: 0 };
     if (recentIds.has(flag.gameId)) bucket.recent++;
     else if (priorIds.has(flag.gameId)) bucket.prior++;
-    counts.set(flag.flagType, bucket);
+    behaviorCounts.set(flag.flagType, bucket);
   }
 
-  let best: WhatChanged | null = null;
-  for (const [flagType, bucket] of counts) {
-    if (bucket.prior < WHAT_CHANGED_MIN_PRIOR || bucket.recent !== 0) continue;
-    if (!best || bucket.prior > best.priorCount) {
-      best = {
-        flagType,
-        label: FLAG_TYPE_LABELS[flagType] ?? flagType.replaceAll("_", " "),
-        priorCount: bucket.prior,
-        recentCount: bucket.recent,
-        windowGames: WHAT_CHANGED_WINDOW,
-      };
-    }
-  }
-  return best;
+  return deriveWhatChanged({
+    totalGames,
+    recentWindowGames: recentIds.size,
+    priorWindowGames: priorIds.size,
+    behaviorCounts,
+  });
 }
 
 export interface MostExpensiveMove {

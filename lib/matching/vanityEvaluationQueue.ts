@@ -1,17 +1,17 @@
 import { Prisma } from "@prisma/client";
 import { MATCHING_CONFIG } from "@/config/matching";
+import { Chess } from "chess.js";
 import { buildPlayerProfile, extractAllMoveFeatures } from "@/lib/features/extractFeatures";
 import { flagMoves, FULL_CONFIDENCE_MIN_DEPTH } from "@/lib/flags/flagEngine";
 import { annotateFlagFindability } from "@/lib/flags/flagFindability";
-import { refineFlagCandidateEvals, FLAG_CANDIDATE_DEPTH } from "@/lib/eval/refineFlagCandidates";
-import { evaluateServerGame, type ServerEvalCheckpoint } from "@/lib/eval/evaluateServerGame";
 import { StockfishCli } from "@/lib/eval/stockfishCli";
+import { normalizeEvalPoint } from "@/lib/eval/moveSequence";
 import { updateWeaknessProfile } from "@/lib/profile/weaknessProfile";
 import { prisma } from "@/lib/prisma";
 import type { EvalPoint, GameEval, ParsedGame, WeaknessProfile } from "@/types";
 
-const EVAL_DEPTH = MATCHING_CONFIG.INGEST_EVAL_DEPTH;
-const EVAL_ENGINE_VERSION = `stockfish-19-lite-single-depth${EVAL_DEPTH}-v1`;
+const CRITICAL_EVAL_DEPTH = MATCHING_CONFIG.INGEST_EVAL_DEPTH;
+const EVAL_ENGINE_VERSION = `stockfish-19-lite-critical-depth${CRITICAL_EVAL_DEPTH}-v1`;
 const LEASE_MS = MATCHING_CONFIG.VANITY_EVAL_JOB_LEASE_MINUTES * 60 * 1000;
 
 function stringArray(value: unknown): string[] {
@@ -48,20 +48,6 @@ function toParsedGame(game: {
   };
 }
 
-function readCheckpoint(value: unknown): ServerEvalCheckpoint | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const row = value as { points?: unknown; evalBefore?: unknown };
-  if (!Array.isArray(row.points) || !row.evalBefore || typeof row.evalBefore !== "object") return undefined;
-  const points = row.points.filter((point): point is EvalPoint => {
-    if (!point || typeof point !== "object") return false;
-    const candidate = point as Partial<EvalPoint>;
-    return Number.isInteger(candidate.ply) && typeof candidate.depth === "number";
-  });
-  const evalBefore = row.evalBefore as ServerEvalCheckpoint["evalBefore"];
-  if (![evalBefore.cp, evalBefore.mate, evalBefore.depth].every((value) => value === null || typeof value === "number")) return undefined;
-  return { points, evalBefore };
-}
-
 function emptyWeaknessProfile(username: string): WeaknessProfile {
   return { username, patterns: [], evaluatedGameIds: [], gamesEvaluated: 0, gamesFetched: 0, confidence: "low", builtAt: Date.now() };
 }
@@ -85,10 +71,11 @@ async function claimNextJob(now: Date): Promise<string | null> {
     UPDATE "VanityEvaluationJob"
     SET "status" = 'processing', "attempts" = "attempts" + 1, "lockedAt" = ${now}, "updatedAt" = ${now}
     WHERE "id" = (
-      SELECT "id" FROM "VanityEvaluationJob"
-      WHERE ("status" = 'queued' AND "availableAt" <= ${now})
-         OR ("status" = 'processing' AND "lockedAt" < ${staleBefore})
-      ORDER BY "availableAt" ASC, "createdAt" ASC
+      SELECT job."id" FROM "VanityEvaluationJob" AS job
+      JOIN "Game" AS game ON game."id" = job."gameId"
+      WHERE (job."status" = 'queued' AND job."availableAt" <= ${now})
+         OR (job."status" = 'processing' AND job."lockedAt" < ${staleBefore})
+      ORDER BY job."priority" DESC, game."lichessCreatedAt" DESC NULLS LAST, job."availableAt" ASC, job."createdAt" ASC
       FOR UPDATE SKIP LOCKED
       LIMIT 1
     )
@@ -128,23 +115,18 @@ export async function processNextVanityEvaluation(now = new Date()): Promise<Van
         engineVersion: job.game.eval.engineVersion,
       };
     } else {
-      const checkpoint = readCheckpoint(job.checkpoint);
-      engine = await StockfishCli.create();
-      gameEval = await evaluateServerGame(
-        game.id,
-        game.moves,
-        (fen) => engine!.evaluate(fen, EVAL_DEPTH),
-        checkpoint,
-        async (progress) => {
-          if (progress.points.length % MATCHING_CONFIG.VANITY_EVAL_JOB_CHECKPOINT_PLIES === 0) {
-            await prisma.vanityEvaluationJob.update({
-              where: { id: job.id },
-              data: { checkpoint: progress as unknown as Prisma.InputJsonValue, lockedAt: new Date() },
-            });
-          }
-        },
-        EVAL_ENGINE_VERSION,
-      );
+      // Full-game server Stockfish was removed. Sync/export or browser deep
+      // evaluation must provide the game-wide base before flags can be derived.
+      await prisma.vanityEvaluationJob.update({ where: { id: job.id }, data: { status: "complete", lockedAt: null, checkpoint: Prisma.DbNull, lastError: null } });
+      return { claimed: true, completed: true };
+    }
+
+    if (gameEval.points.length !== game.moves.length) {
+      // Export-only rows contain sparse annotations for later critical-move
+      // resolution, not a full-game evaluation. Do not count them as evaluated
+      // or pass them to the flag engine.
+      await prisma.vanityEvaluationJob.update({ where: { id: job.id }, data: { status: "complete", lockedAt: null, checkpoint: Prisma.DbNull, lastError: null } });
+      return { claimed: true, completed: true };
     }
 
     // Recompute flags even when the game already has a saved evaluation. This
@@ -165,19 +147,28 @@ export async function processNextVanityEvaluation(now = new Date()): Promise<Van
     const weaknessProfile = weaknessProfileFromRow(weaknessRow, job.user.username);
     const gameFeatures = features.filter((feature) => feature.gameId === game.id);
 
-    // Deepen only the positions that can influence a flag decision, so flag
-    // quality matches a full-depth sweep at a fraction of the search cost.
-    if (gameEval.points.some((point) => point.depth < FULL_CONFIDENCE_MIN_DEPTH) && gameFeatures.length > 0) {
-      const playerPlies = new Set(
-        gameFeatures.filter((feature) => feature.color === game.playerColor).map((feature) => feature.ply),
-      );
+    const initialFlags = flagMoves(gameFeatures, playerProfile, weaknessProfile, gameEval, game.playerColor, game.result);
+    const existingCriticalPlies = await prisma.flaggedMove.findMany({ where: { gameId: game.id }, select: { ply: true } });
+    const criticalPlies = new Set([
+      ...initialFlags.filter((flag) => flag.color === game.playerColor).map((flag) => flag.ply),
+      ...existingCriticalPlies.map((flag) => flag.ply),
+    ]);
+    if (gameEval.points.some((point) => point.depth < FULL_CONFIDENCE_MIN_DEPTH) && criticalPlies.size > 0) {
       engine ??= await StockfishCli.create();
-      gameEval = await refineFlagCandidateEvals(
-        game.moves,
-        gameEval,
-        playerPlies,
-        (fen) => engine!.evaluate(fen, FLAG_CANDIDATE_DEPTH),
-      );
+      const chess = new Chess();
+      const byPly = new Map(gameEval.points.map((point) => [point.ply, point]));
+      for (let ply = 0; ply < game.moves.length; ply++) {
+        const beforeFen = chess.fen();
+        const move = chess.move(game.moves[ply]);
+        if (!move) throw new Error(`Invalid SAN at critical eval ply ${ply}`);
+        if (criticalPlies.has(ply) && (byPly.get(ply)?.depth ?? 0) < FULL_CONFIDENCE_MIN_DEPTH) {
+          const before = await engine.evaluate(beforeFen, CRITICAL_EVAL_DEPTH);
+          const after = await engine.evaluate(chess.fen(), CRITICAL_EVAL_DEPTH);
+          const point = { ...normalizeEvalPoint(ply, before, after), source: "server_stockfish" as const };
+          byPly.set(ply, point);
+        }
+      }
+      gameEval = { ...gameEval, points: gameEval.points.map((point) => byPly.get(point.ply) ?? point) };
     }
 
     const flags = flagMoves(gameFeatures, playerProfile, weaknessProfile, gameEval, game.playerColor, game.result);
@@ -185,11 +176,21 @@ export async function processNextVanityEvaluation(now = new Date()): Promise<Van
     updateWeaknessProfile(weaknessProfile, game.id, gameEval, gameFeatures, game.playerColor);
 
     await prisma.$transaction(async (tx) => {
-      if (!job.game.eval) {
-        await tx.gameEval.upsert({
-          where: { gameId: game.id },
-          create: { gameId: game.id, points: gameEval.points as unknown as Prisma.InputJsonValue, engineVersion: gameEval.engineVersion },
-          update: { points: gameEval.points as unknown as Prisma.InputJsonValue, engineVersion: gameEval.engineVersion },
+      await tx.gameEval.upsert({
+        where: { gameId: game.id },
+        create: { gameId: game.id, points: gameEval.points as unknown as Prisma.InputJsonValue, engineVersion: gameEval.engineVersion || EVAL_ENGINE_VERSION, source: "server_stockfish" },
+        update: {
+          points: gameEval.points as unknown as Prisma.InputJsonValue,
+          engineVersion: gameEval.engineVersion,
+          source: gameEval.points.some((point) => point.source === "server_stockfish") ? "mixed" : job.game.eval?.source ?? "unknown",
+        },
+      });
+      for (const point of gameEval.points) {
+        if (point.source !== "server_stockfish") continue;
+        await tx.criticalMoveEval.upsert({
+          where: { gameId_ply: { gameId: game.id, ply: point.ply } },
+          create: { gameId: game.id, ply: point.ply, cpBefore: point.cpBefore, cpAfter: point.cpAfter, mateBefore: point.mateBefore, mateAfter: point.mateAfter, depth: point.depth, bestMoveUci: point.bestMoveUci, source: "server_stockfish" },
+          update: { cpBefore: point.cpBefore, cpAfter: point.cpAfter, mateBefore: point.mateBefore, mateAfter: point.mateAfter, depth: point.depth, bestMoveUci: point.bestMoveUci, source: "server_stockfish" },
         });
       }
       await tx.flaggedMove.deleteMany({ where: { gameId: game.id } });

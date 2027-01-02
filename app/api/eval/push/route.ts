@@ -226,11 +226,13 @@ export async function POST(req: NextRequest) {
       update: {
         points: gameEval.points as unknown as Prisma.InputJsonValue,
         engineVersion: gameEval.engineVersion,
+        source: "browser_deep_stockfish",
       },
       create: {
         gameId: game.id,
         points: gameEval.points as unknown as Prisma.InputJsonValue,
         engineVersion: gameEval.engineVersion,
+        source: "browser_deep_stockfish",
       },
     });
 

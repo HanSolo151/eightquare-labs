@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import Board3D from "@/components/board3d/Board3D";
+import type { Key } from "chessground/types";
+import ChessgroundBoard from "@/components/board/ChessgroundBoard";
 import type { SignatureGame } from "@/lib/signature/getSignatureGame";
 import { signatureFlagByStep, signatureMoveDelay, signatureMoveGlide } from "@/lib/signature/playback";
 
 const LOOP_REST_MS = 4200;
 const SPEEDS = [0.5, 1, 2] as const;
+const Board3D = dynamic(() => import("@/components/board3d/Board3D"));
 
 /**
  * The signature game embedded in Home — a self-playing 3D loop of the
@@ -38,7 +41,16 @@ function EmbedBoard({ game, onDismiss }: { game: SignatureGame; onDismiss: () =>
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<number>(1);
+  const [desktop3D, setDesktop3D] = useState(false);
   const finished = step >= totalPlies;
+
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 768px)");
+    const update = () => setDesktop3D(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   const flagByStep = useMemo(() => signatureFlagByStep(game), [game]);
 
@@ -83,16 +95,21 @@ function EmbedBoard({ game, onDismiss }: { game: SignatureGame; onDismiss: () =>
         </button>
       </span>
     </div>
-    <Board3D
+    {desktop3D ? <Board3D
       fen={step === 0 ? game.startFen : game.plies[step - 1]!.fen}
       orientation={game.playerColor}
-      lastMove={currentPly ? [currentPly.from, currentPly.to] : undefined}
+      lastMove={currentPly ? [currentPly.from as import("chessground/types").Key, currentPly.to as import("chessground/types").Key] : undefined}
       flag={flagByStep[step] ?? null}
       toppled={finished ? game.toppled : null}
       moveMs={currentPly ? signatureMoveGlide(currentPly.thinkMs, speed) : undefined}
       onReady={() => setPlaying(true)}
       label={`Signature game vs ${game.opponentUsername}`}
-    />
+    /> : <ChessgroundBoard
+      fen={step === 0 ? game.startFen : game.plies[step - 1]!.fen}
+      orientation={game.playerColor}
+      lastMove={currentPly ? [currentPly.from as Key, currentPly.to as Key] : undefined}
+      maxSize={384}
+    />}
     <Link href="/dashboard/signature/render" className="block border-t border-line px-3 py-1.5 text-[11px] font-medium text-baize hover:bg-baize-wash/60">
       Watch the full render →
     </Link>

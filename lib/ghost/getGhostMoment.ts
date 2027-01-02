@@ -12,6 +12,8 @@ export interface GhostMoment {
   cpLoss: number | null;
   mateBefore: number | null;
   mateAfter: number | null;
+  engineBetterMoveUci: string | null;
+  engineEvalSource: string | null;
   playerColor: "white" | "black";
   playerRating: number | null;
   opponentRating: number | null;
@@ -31,6 +33,10 @@ export async function getGhostMoment(userId: string, gameId: string, targetPly?:
         orderBy: [{ cpLoss: { sort: "desc", nulls: "first" } }, { ply: "asc" }],
         select: { ply: true, cpLoss: true, mateBefore: true, mateAfter: true, color: true },
       },
+      criticalEvals: {
+        where: targetPly === undefined ? undefined : { ply: targetPly },
+        select: { ply: true, bestMoveUci: true, source: true },
+      },
     },
   });
   if (!game || game.flags.length === 0) return null;
@@ -39,6 +45,7 @@ export async function getGhostMoment(userId: string, gameId: string, targetPly?:
   // of those rows as the starting point.
   const worst = game.flags.find((flag) => flag.color === game.playerColor);
   if (!worst) return null;
+  const persistedEval = game.criticalEvals.find((evaluation) => evaluation.ply === worst.ply) ?? null;
   const moves = Array.isArray(game.moves) ? game.moves.filter((move): move is string => typeof move === "string") : [];
   if (!Number.isInteger(worst.ply) || worst.ply < 0 || worst.ply >= moves.length) return null;
 
@@ -61,6 +68,8 @@ export async function getGhostMoment(userId: string, gameId: string, targetPly?:
     gameId: game.id, ply: worst.ply, moves, fenBefore, playedSan: played.san,
     playedUci: played.from + played.to + (played.promotion ?? ""), cpLoss: worst.cpLoss,
     mateBefore: worst.mateBefore, mateAfter: worst.mateAfter,
+    engineBetterMoveUci: persistedEval?.bestMoveUci ?? null,
+    engineEvalSource: persistedEval?.source ?? null,
     playerColor: game.playerColor === "black" ? "black" : "white",
     playerRating: game.playerRating, opponentRating: game.opponentRating,
     opponentUsername: game.opponentUsername,

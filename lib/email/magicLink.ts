@@ -43,7 +43,7 @@ async function sendViaResend(email: string, link: string): Promise<void> {
  * Creates a single-use login token for `email` and delivers the sign-in link.
  * Returns the link only when no email provider is configured (local dev).
  */
-export async function createMagicLink(email: string): Promise<{ devLink?: string }> {
+export async function createMagicLink(email: string, callbackUrl = "/dashboard/home"): Promise<{ devLink?: string }> {
   const token = crypto.randomBytes(32).toString("base64url");
   const tokenHash = hashLoginToken(token);
 
@@ -56,7 +56,7 @@ export async function createMagicLink(email: string): Promise<{ devLink?: string
     data: { email, tokenHash, expiresAt: new Date(Date.now() + TOKEN_TTL_MS) },
   });
 
-  const link = `${APP_URL}/login/verify?token=${encodeURIComponent(token)}`;
+  const link = `${APP_URL}/login/verify?token=${encodeURIComponent(token)}&callbackUrl=${encodeURIComponent(callbackUrl)}`;
   if (RESEND_API_KEY) {
     await sendViaResend(email, link);
     return {};

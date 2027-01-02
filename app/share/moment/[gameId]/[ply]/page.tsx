@@ -18,11 +18,16 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   if (!verifyMomentToken(t, gameId, Number(ply))) return { title: "A chess moment" };
   const data = await getMomentShareData(gameId, Number(ply)).catch(() => null);
   if (!data) return { title: "A chess moment" };
+  const title = `Move ${data.moveNumber} ${data.san} — a moment from EightSquare`;
+  const description = data.playedLike
+    ? `A flagged moment vs ${data.opponent}. Played like ${data.playedLike.name} in the ${data.playedLike.phase}.`
+    : `A flagged moment vs ${data.opponent} from an EightSquare archive.`;
+  const image = `/api/share/moment/${encodeURIComponent(gameId)}/${encodeURIComponent(ply)}/image?t=${encodeURIComponent(t!)}`;
   return {
-    title: `Move ${data.moveNumber} ${data.san} — a moment from EightSquare`,
-    description: data.playedLike
-      ? `A flagged moment vs ${data.opponent}. Played like ${data.playedLike.name} in the ${data.playedLike.phase}.`
-      : `A flagged moment vs ${data.opponent} from an EightSquare archive.`,
+    title,
+    description,
+    openGraph: { type: "website", title, description, images: [{ url: image, width: 1200, height: 630, alt: `Chess move ${data.moveNumber} ${data.san}` }] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
 

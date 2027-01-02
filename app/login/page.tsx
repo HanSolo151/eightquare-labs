@@ -14,8 +14,20 @@ export default function LoginPage() {
   const [emailMessage, setEmailMessage] = useState<string | null>(null);
   const [devLink, setDevLink] = useState<string | null>(null);
 
+  function afterSignIn(): string {
+    if (typeof window === "undefined") return "/dashboard/home";
+    return new URLSearchParams(window.location.search).get("claim") === "diagnosis"
+      ? "/claim/diagnosis"
+      : "/dashboard/home";
+  }
+
   useEffect(() => {
-    if (session?.user) router.replace("/dashboard/home");
+    if (session?.user) {
+      const destination = new URLSearchParams(window.location.search).get("claim") === "diagnosis"
+        ? "/claim/diagnosis"
+        : "/dashboard/home";
+      router.replace(destination);
+    }
   }, [session, router]);
 
   async function sendMagicLink() {
@@ -26,7 +38,7 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: email.trim(), callbackUrl: afterSignIn() }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string; devLink?: string };
       if (!res.ok) throw new Error(data.error ?? "Could not send sign-in link");
@@ -51,7 +63,7 @@ export default function LoginPage() {
       </div>
       {googleEnabled && (
         <button
-          onClick={() => signIn("google", { callbackUrl: "/dashboard/home" })}
+          onClick={() => signIn("google", { callbackUrl: afterSignIn() })}
           className="rounded-full bg-ink px-7 py-2.5 text-sm font-medium text-paper transition hover:opacity-90"
         >
           Continue with Google

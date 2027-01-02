@@ -80,6 +80,8 @@ async function GamesPageContent({ searchParams }: GamesPageProps) {
     <div className="space-y-7 pb-12">
       <PageHeader eyebrow="Your games" title="Game library" description={<>Your saved games, ready to replay or explore.{openingEco ? ` Opening ${openingEco}.` : ""}{phase ? ` ${phase} phase.` : ""}{severity ? ` ${severity} priority moments.` : ""}{gameIds ? ` ${linkedPatternOccurrences} positions from this pattern.` : ""}</>} aside={<p className="text-xs tabular-nums text-mute">{data.evaluatedGames.toLocaleString()} / {data.totalGames.toLocaleString()} analyzed</p>} />
 
+      {data.archiveLimited && <Card className="flex flex-wrap items-center justify-between gap-3 border border-baize/30 p-4"><p className="text-sm text-ink-2">Free archive shows the last 7 days. Pro keeps your full game history.</p><Button href="/dashboard/upgrade" size="sm">Unlock full archive</Button></Card>}
+
       {!gameIds && <nav aria-label="Game view" className="flex items-center gap-1 text-xs">
         <Link href={gamesPageHref(1, openingEco, severity, phase, undefined, undefined, undefined, source)} className={`rounded-full px-3 py-1 ${flaggedOnly ? "bg-panel text-ink" : "text-mute hover:text-ink"}`}>Flagged</Link>
         <Link href={gamesPageHref(1, openingEco, severity, phase, undefined, undefined, undefined, source, "all")} className={`rounded-full px-3 py-1 ${flaggedOnly ? "text-mute hover:text-ink" : "bg-panel text-ink"}`}>All games</Link>

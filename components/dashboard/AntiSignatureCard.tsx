@@ -1,7 +1,11 @@
+"use client";
+
+import { useRef } from "react";
 import type { AntiSignature } from "@/lib/dashboard/getSignatureSignals";
 import Card from "@/components/ui/Card";
 import Eyebrow from "@/components/ui/Eyebrow";
 import TextLink from "@/components/ui/TextLink";
+import PngDownloadButton from "@/components/share/PngDownloadButton";
 
 const PHASE_LABELS: Record<string, string> = {
   opening: "the opening",
@@ -15,9 +19,12 @@ const PHASE_LABELS: Record<string, string> = {
  * phase beats the overall rate by a real margin.
  */
 export default function AntiSignatureCard({ data }: { data: AntiSignature | null }) {
+  const shareRef = useRef<HTMLDivElement>(null);
   if (!data?.topPhase || data.overallAccuracyPct === null) return null;
   const lift = Math.round((data.topPhase.accuracyPct - data.overallAccuracyPct) * 10) / 10;
   return (
+    <div className="space-y-2">
+    <div ref={shareRef} className="antysignature-share-card rounded-xl bg-sheet">
     <Card variant="default" className="border-l-[3px] border-l-baize p-5">
       <Eyebrow tone="positive">Your anti-signature</Eyebrow>
       <p className="mt-2 text-sm leading-6 text-ink">
@@ -32,5 +39,8 @@ export default function AntiSignatureCard({ data }: { data: AntiSignature | null
         Browse the games behind this →
       </TextLink>
     </Card>
+    </div>
+    <PngDownloadButton targetRef={shareRef} artifactType="antysignature" filename="eightsquare-antysignature.png" />
+    </div>
   );
 }

@@ -18,6 +18,7 @@ function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = searchParams.get("token");
+  const callbackUrl = searchParams.get("callbackUrl") === "/claim/diagnosis" ? "/claim/diagnosis" : "/dashboard/home";
   const [error, setError] = useState<string | null>(null);
 
   const missingToken = !token;
@@ -25,10 +26,10 @@ function VerifyEmailContent() {
   useEffect(() => {
     if (missingToken) return;
     let active = true;
-    void signIn("email", { token, redirect: false }).then((result) => {
+    void signIn("email", { token, redirect: false, callbackUrl }).then((result) => {
       if (!active) return;
       if (result?.ok) {
-        router.replace("/dashboard/home");
+        router.replace(callbackUrl);
       } else {
         setError("This sign-in link is invalid or has expired. Request a new one.");
       }
@@ -36,7 +37,7 @@ function VerifyEmailContent() {
       if (active) setError("Sign-in failed. Please try again.");
     });
     return () => { active = false; };
-  }, [missingToken, router, token]);
+  }, [callbackUrl, missingToken, router, token]);
 
   return (
     <main className="relative isolate flex min-h-screen flex-col items-center justify-center gap-6 overflow-hidden bg-paper px-6 font-sans text-ink">

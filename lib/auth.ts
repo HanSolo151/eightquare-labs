@@ -6,6 +6,9 @@ import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/lib/auth.config";
 import { encryptOAuthToken } from "@/lib/auth/tokenEncryption";
 import { getSessionUserId } from "@/lib/auth/session";
+import { cookies } from "next/headers";
+import { attachPendingDiagnosis, DIAGNOSIS_COOKIE } from "@/lib/diagnosis/claim";
+import { track } from "@/lib/analytics/track";
 
 const USER_SELECT = { id: true, username: true, plan: true, email: true } as const;
 
@@ -62,13 +65,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const email = user.email?.toLowerCase();
         if (!email) return false;
         const username = user.name ?? email.split("@")[0];
-        await prisma.user.upsert({
+        const dbUser = await prisma.user.upsert({
           where: { email },
           // Don't clobber username on re-login: legacy Lichess users keep it
           // as their game-fetch identity until ChessAccount rows take over.
           update: {},
           create: { email, username },
+          select: { id: true },
         });
+        const tokenPresent = Boolean((await cookies()).get(DIAGNOSIS_COOKIE)?.value);
+        await attachPendingDiagnosis(dbUser.id);
+        await track("auth.claimed", {
+          tokenPresent,
+          provider: account.provider,
+        }, dbUser.id);
         return true;
       }
 
@@ -159,6 +169,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             token.plan = dbUser.plan;
             token.email = dbUser.email;
           }
+        }
+      } else if (!isDemoMode && typeof token.userId === "string") {
+        // Plain session reads carry no account — re-validate the user row at
+        // most once per window so a deleted/recreated account signs out
+        // cleanly (returning null clears the session cookie) instead of
+        // 404ing on every authed route forever.
+        const lastChecked = (token.userIdCheckedAt as number | undefined) ?? 0;
+        if (Date.now() - lastChecked >= 15 * 60 * 1000) {
+          const stillExists = await prisma.user.findUnique({
+            where: { id: token.userId },
+            select: { id: true },
+          });
+          if (!stillExists) return null;
+          token.userIdCheckedAt = Date.now();
         }
       }
       return token;

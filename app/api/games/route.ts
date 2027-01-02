@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
         const [ownedGames, flagRows] = await Promise.all([
           prisma.game.findMany({
             where: { lichessGameId: { in: gameIds }, userId: sessionUserId },
-            select: { lichessGameId: true, eval: { select: { gameId: true } } },
+            select: { lichessGameId: true, moves: true, eval: { select: { gameId: true, points: true } } },
           }),
           prisma.flaggedMove.findMany({
             where: { game: { lichessGameId: { in: gameIds }, userId: sessionUserId } },
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
 
         const ownedIds = new Set(ownedGames.map((g) => g.lichessGameId));
         evaluatedGameIds = ownedGames
-          .filter((g) => g.eval)
+          .filter((g) => g.eval && Array.isArray(g.eval.points) && Array.isArray(g.moves) && g.eval.points.length === g.moves.length)
           .map((g) => g.lichessGameId);
 
         // Games Lichess returns live but that haven't gone through /api/sync

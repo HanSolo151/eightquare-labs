@@ -4,6 +4,9 @@ import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { getDailyPuzzle } from "@/lib/puzzle/getDailyPuzzle";
 import { getJourneyEvents } from "@/lib/dashboard/getJourneyEvents";
+import { getAutopsyHero } from "@/lib/dashboard/getAutopsyHero";
+import { getWhatChanged } from "@/lib/dashboard/getSignatureSignals";
+import { track } from "@/lib/analytics/track";
 
 function startOfUtcWeek(now: Date): Date {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -35,7 +38,20 @@ export async function GET() {
 
   const weekStart = startOfUtcWeek(new Date());
   try {
-    const [sparResolutions, solvedPuzzles, recentGames, totalGames, evaluatedGames, journeyEvents] = await Promise.all([
+    const now = new Date();
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } });
+    if (user && now.getTime() >= user.createdAt.getTime() + 7 * 24 * 60 * 60 * 1000) {
+      const claimed = await prisma.user.updateMany({
+        where: { id: userId, day7RetentionTrackedAt: null },
+        data: { day7RetentionTrackedAt: now, lastActiveAt: now },
+      });
+      if (claimed.count === 1) {
+        await track("return.day7", { daysSinceFirstVisit: Math.floor((now.getTime() - user.createdAt.getTime()) / (24 * 60 * 60 * 1000)) }, userId);
+      }
+    } else {
+      await prisma.user.update({ where: { id: userId }, data: { lastActiveAt: now } });
+    }
+    const [sparResolutions, solvedPuzzles, recentGames, totalGames, evaluatedGames, pendingEvaluationJobs, journeyEvents, autopsyHero, whatChanged, accountPlan] = await Promise.all([
       prisma.resolvedSparPosition.findMany({
         where: { userId },
         select: { gameId: true, ply: true, resolvedAt: true },
@@ -52,11 +68,16 @@ export async function GET() {
       }),
       prisma.game.count({ where: { userId } }),
       prisma.game.count({ where: { userId, eval: { isNot: null } } }),
+      prisma.vanityEvaluationJob.count({ where: { userId, status: { in: ["queued", "processing"] } } }),
       getJourneyEvents(userId).catch((error: unknown) => {
         console.error("Journey events failed:", error);
         return [];
       }),
+      getAutopsyHero(userId),
+      getWhatChanged(userId),
+      prisma.user.findUnique({ where: { id: userId }, select: { plan: true } }),
     ]);
+    const visibleWhatChanged = accountPlan?.plan === "pro" || whatChanged.state === "cold_start" ? whatChanged : null;
 
     const resolvedThisWeek = new Set<string>();
     for (const resolution of sparResolutions) {
@@ -92,7 +113,6 @@ export async function GET() {
       }
     }
 
-    const now = new Date();
     const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const resolvedDays = new Set(resolvedTimestamps.map(utcDayKey));
     const daily = await getDailyPuzzle(userId);
@@ -104,8 +124,12 @@ export async function GET() {
       todayResolvedCount: resolvedTimestamps.filter((at) => at >= todayStart).length,
       totalGames,
       evaluatedGames,
+      pendingEvaluationJobs,
       dailyPuzzle: daily.puzzle,
       dailyTrackingAvailable: daily.trackingAvailable,
+      hasFlaggedPositions: daily.hasFlaggedPositions,
+      autopsyHero,
+      whatChanged: visibleWhatChanged,
       journeyEvents,
       recentGames: recentGames.map((game) => ({
         gameId: game.id,

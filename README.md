@@ -130,6 +130,9 @@ LICHESS_CLIENT_ID="your-lichess-oauth-client-id"
 
 # Required only for the scheduled evaluation endpoint
 CRON_SECRET="another-long-random-secret"
+
+# Anonymous diagnosis remains private until the concierge check passes.
+ANONYMOUS_DIAGNOSIS_ENABLED="0"
 ```
 
 In your Lichess OAuth application, register this callback URL for local development:
@@ -189,6 +192,8 @@ The Prisma schema in `prisma/schema.prisma` defines the main entities:
 | `Bigshot` and related models | Reference-player/style-library profiles and sample games. |
 
 Games are unique per `(userId, lichessGameId)`, which allows a shared Lichess game to be held by more than one account without mixing ownership.
+
+`AnalyticsEvent` stores compact product-loop events, and `ClaimedDiagnosis` stores only the signed insight a player chose to claim. The anonymous diagnosis is disabled by default; set `ANONYMOUS_DIAGNOSIS_ENABLED=1` only for a controlled rollout after validating the insight with players.
 
 ## API overview
 

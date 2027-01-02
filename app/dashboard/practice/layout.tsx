@@ -4,7 +4,6 @@ import PageTransition from "@/components/dashboard/PageTransition";
 
 const practiceTabs = [
   { href: "/dashboard/practice", label: "Positions" },
-  { href: "/dashboard/practice/daily", label: "Daily puzzle" },
 ] as const;
 
 export default function PracticeLayout({ children }: { children: ReactNode }) {

@@ -5,6 +5,7 @@ export interface FetchGamesOptions {
   perfType?: "rapid" | "blitz" | "bullet" | "classical";
   since?: number; // ms timestamp
   until?: number; // ms timestamp
+  evals?: boolean;
 }
 
 export type LichessRawGame = Record<string, unknown>;
@@ -41,7 +42,7 @@ export class LichessFetchError extends Error {
 const GAME_CACHE_TTL_MS = 5 * 60 * 1000;
 const MIN_REQUEST_GAP_MS = 1000;
 const RATE_LIMIT_WAIT_MS = 60 * 1000;
-const MAX_429_RETRIES = 1;
+const MAX_429_RETRIES = 3;
 const gameCache = new Map<string, { expiresAt: number; games: LichessRawGame[] }>();
 const inFlight = new Map<string, Promise<LichessRawGame[]>>();
 let requestQueue: Promise<void> = Promise.resolve();
@@ -61,18 +62,20 @@ function retryAfterMs(response: Response): number {
   return Number.isFinite(date) ? Math.max(RATE_LIMIT_WAIT_MS, date - Date.now()) : RATE_LIMIT_WAIT_MS;
 }
 async function fetchGamesRequest(opts: FetchGamesOptions): Promise<LichessRawGame[]> {
-  const { username, max = 20, rated, perfType, since, until } = opts;
+  const { username, max = 20, rated, perfType, since, until, evals } = opts;
 
   const params = new URLSearchParams({
     max: String(max),
     clocks: "true",
     opening: "true",
+    tags: "true",
     moves: "true",
   });
   if (rated !== undefined) params.set("rated", String(rated));
   if (perfType) params.set("perfType", perfType);
   if (since !== undefined) params.set("since", String(since));
   if (until !== undefined) params.set("until", String(until));
+  if (evals) params.set("evals", "true");
 
   const url = `https://lichess.org/api/games/user/${encodeURIComponent(
     username
@@ -83,7 +86,7 @@ async function fetchGamesRequest(opts: FetchGamesOptions): Promise<LichessRawGam
     const pauseUntil = Math.max(nextRequestAt, rateLimitedUntil);
     if (pauseUntil > Date.now()) await wait(pauseUntil - Date.now());
     nextRequestAt = Date.now() + MIN_REQUEST_GAP_MS;
-    res = await fetch(url, { headers: { Accept: "application/x-ndjson" } });
+    res = await fetch(url, { headers: { Accept: "application/x-ndjson", "User-Agent": "EightSquare Labs" } });
     if (res.status !== 429) break;
 
     const backoffMs = retryAfterMs(res);
@@ -146,6 +149,7 @@ export function fetchGames(opts: FetchGamesOptions): Promise<LichessRawGame[]> {
     perfType: opts.perfType ?? null,
     since: opts.since ?? null,
     until: opts.until ?? null,
+    evals: opts.evals ?? false,
   });
   const cached = gameCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.games);
@@ -165,6 +169,51 @@ export function fetchGames(opts: FetchGamesOptions): Promise<LichessRawGame[]> {
   }).finally(() => {
     inFlight.delete(key);
   }).catch(() => undefined);
+  return request;
+}
+
+export interface LichessCloudEval {
+  cp: number | null;
+  mate: number | null;
+  depth: number;
+  bestMoveUci: string | null;
+}
+
+/** Uses the same serial request queue, 429 cooldown, and bounded retry policy as game sync. */
+export function fetchCloudEval(fen: string): Promise<LichessCloudEval | null> {
+  const params = new URLSearchParams({ fen, multiPv: "1", variant: "standard" });
+  const url = `https://lichess.org/api/cloud-eval?${params.toString()}`;
+  const request = requestQueue.then(async () => {
+    let res: Response | null = null;
+    for (let attempt = 0; attempt <= MAX_429_RETRIES; attempt++) {
+      const pauseUntil = Math.max(nextRequestAt, rateLimitedUntil);
+      if (pauseUntil > Date.now()) await wait(pauseUntil - Date.now());
+      nextRequestAt = Date.now() + MIN_REQUEST_GAP_MS;
+      res = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "EightSquare Labs" } });
+      if (res.status !== 429) break;
+      const backoffMs = Math.max(retryAfterMs(res), RATE_LIMIT_WAIT_MS * 2 ** attempt);
+      rateLimitedUntil = Math.max(rateLimitedUntil, Date.now() + backoffMs);
+      await res.body?.cancel().catch(() => undefined);
+      if (attempt === MAX_429_RETRIES) throw new LichessFetchError(res.status, res.statusText);
+    }
+    if (res?.status === 404) return null;
+    if (!res?.ok) throw new LichessFetchError(res?.status ?? 0, res?.statusText ?? "No response", await res?.text());
+    const body: unknown = await res.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+    const record = body as { depth?: unknown; pvs?: unknown };
+    if (!Array.isArray(record.pvs) || !record.pvs[0] || typeof record.pvs[0] !== "object") return null;
+    const pv = record.pvs[0] as { cp?: unknown; mate?: unknown; moves?: unknown };
+    const cp = typeof pv.cp === "number" && Number.isFinite(pv.cp) ? pv.cp : null;
+    const mate = typeof pv.mate === "number" && Number.isFinite(pv.mate) ? pv.mate : null;
+    if ((cp === null) === (mate === null)) return null;
+    return {
+      cp,
+      mate,
+      depth: typeof record.depth === "number" && Number.isFinite(record.depth) ? record.depth : 0,
+      bestMoveUci: typeof pv.moves === "string" ? pv.moves.split(/\s+/)[0] ?? null : null,
+    };
+  });
+  requestQueue = request.then(() => undefined, () => undefined);
   return request;
 }
 

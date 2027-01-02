@@ -20,6 +20,10 @@ export const metadata: Metadata = {
     template: "%s — EightSquare Labs",
   },
   description: "Chess game review and training powered by your Lichess archive.",
+  icons: {
+    icon: "/icons/eightsquare.svg",
+    apple: "/icons/eightsquare-180.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

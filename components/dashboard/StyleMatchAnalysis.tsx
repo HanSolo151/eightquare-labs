@@ -9,6 +9,7 @@ import { PHASES, type MatchPhase, type StyleVector, type VectorCalibration } fro
 import type { EvalPoint, GameEval, ParsedGame } from "@/types";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
+import PngDownloadButton from "@/components/share/PngDownloadButton";
 
 export interface StyleMatchGame {
   id: string;
@@ -69,6 +70,7 @@ export default function StyleMatchAnalysis({
   const [selectedId, setSelectedId] = useState(games[0]?.id ?? "");
   const [analysisByGame, setAnalysisByGame] = useState<Record<string, { analysis: StyleMatchResult | null; failed: boolean }>>({});
   const analyzedIds = useRef(new Set<string>());
+  const shareRef = useRef<HTMLElement>(null);
   const selected = games.find((game) => game.id === selectedId) ?? games[0];
   useEffect(() => {
     if (!calibration) return;
@@ -134,7 +136,7 @@ export default function StyleMatchAnalysis({
       })}
     </section>
 
-    <section className="min-w-0 space-y-4">
+    <section ref={shareRef} className="min-w-0 space-y-4 rounded-xl bg-card p-3">
       <Card as="header" variant="muted" className="sm:p-5">
         <p className="text-[10px] uppercase tracking-[0.22em] text-mute">Style Match review · {selected.playerColor}</p>
         <h2 className="mt-2 text-xl font-semibold">vs {selected.opponentUsername}</h2>
@@ -185,6 +187,7 @@ export default function StyleMatchAnalysis({
           </Card>
         </>}
     </section>
+    <div className="xl:col-start-2"><PngDownloadButton targetRef={shareRef} artifactType="style_match" filename={`eightsquare-style-match-${selected.id}.png`} /></div>
   </div>;
 }
 
